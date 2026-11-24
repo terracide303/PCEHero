@@ -34,3 +34,18 @@ timing, nothing on hardware). LUT counts are yosys estimates, not final.
 - Fix the VDC and PSG sources (smallest edits that GHDL accepts) and synthesise the whole `pce_top` to get a total LUT / RAM figure to compare with the 45F (about 44k LUT, 108 block RAMs, from memory; verify) and the 85F.
 - Write the generic FIFO to replace `scfifo`, then try `cd.vhd`.
 - Pick the first bring-up top: a test pattern or HDMI colour bars on the Icepi Zero 45F, using the ECP5 PLL and HDMI blocks from MSXHero / snescore.
+
+## Update 2026-11-24, later: the two source fixes, and the next wall
+Tried the smallest fixes in a scratch copy (not committed: the files are GPL-licensed MiSTer-derived sources and their licence text has not
+been checked here yet; the fixes are described, not stored).
+- **VDC:** widening `SPR_MAX` from `0 to MAX_SPRITES-1` to `0 to 63` gets past the "literal out of range" error. (Behaviour should stay the same: the
+  literal 63 was already being assigned; the old range only hid it.)
+- **PSG:** splitting the channel record into three signals (`CH`, `CS`, `CL`, one per driving process, 70 references renamed by a script) removes the
+  "multiple assignments" error.
+- **Next wall, for both:** yosys stops with **"no valid mapping found for memory"** (`psg.vt`, the 128 x 24 volume-table ROM; and `HUC6270.sat.ram`, the sprite attribute RAM)
+  with every memory-mapping option tried (`-nolutram`, `-nobram`). The VCE, which uses the same `dpram` file, did map to 2 block RAMs, so it is the way
+  those two instances are used (24-bit wide ROM, the SAT's port usage and the shared-variable two-process template in `dpram.vhd`), not the toolchain as a whole.
+- **Reading:** the memory helper files were written to please Gowin's tool. Making them yosys-friendly is a real but contained job (rewrite the RAM and ROM templates
+  in the style yosys recognises: one process per port, no shared variables, 24 bits split into two 12-bit halves or a 36-bit block RAM).
+- **Alternative:** Lattice Diamond (Synplify) is more forgiving with VHDL like this, and MiniMig and snescore build with it. It is Windows or Linux only, so it would run on the owner's PC.
+  Using it first, and keeping the open flow as a later goal, is a reasonable way to get a bitstream sooner.
