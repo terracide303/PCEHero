@@ -10,7 +10,7 @@ Nano version and `PCEHero` the ECP5 one.
 | | chip | role |
 |---|---|---|
 | devboard | **Icepi Zero 45F** (ECP5-45F, 45k LUT; "IcePi Zero XL" in the MSXHero notes, the XL per MiniMig, *confirm the carrier*), 32 MB 16-bit SDRAM (W9825G6KH), GPDI/HDMI, microSD | the core is developed and tested here first (owner, 2026-11-24) |
-| `pce-fpga-board` | ECP5-85F, BG381, 32 MB 16-bit SDRAM | the drop-in PC Engine mainboard; **nothing is ordered until the core runs** |
+| `pce-fpga-board` | ECP5-85F, BG381, 32 MB 16-bit SDRAM | the drop-in PC Engine mainboard; **not the focus for now**: this port targets the Icepi Zero 45F only. Nothing is ordered until the core runs |
 
 ## Where things are
 - `docs/PLAN.md` — the phased porting plan with an exit check for each phase.
