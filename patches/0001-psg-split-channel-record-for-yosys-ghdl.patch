@@ -1,0 +1,206 @@
+--- a/rtl/psg.vhd
++++ b/rtl/psg.vhd
+@@ -12,7 +12,7 @@
+ -- The first:
+ --
+ --     ERROR (EX4718): Operator "xor" has arguments of unequal lengths
+---     DATA := CH(1).WF_DATA(conv_integer(CH(1).WF_ADDR)) xor "1000";
++--     DATA := CH(1).WF_DATA(conv_integer(CS(1).WF_ADDR)) xor "1000";
+ --
+ -- WF_DATA elements are 5 bits (wavedata_t, line 33) and DATA is 5 bits, but
+ -- the literal is 4. That is illegal VHDL; Quartus evidently tolerates it,
+@@ -138,6 +138,8 @@
+ 	end record;
+ type chanarray_t is array(0 to 5) of chan_t;
+ signal CH		: chanarray_t;
++signal CS		: chanarray_t; -- PCEHero: fields driven by the second process, split from CH for yosys-ghdl
++signal CL		: chanarray_t; -- PCEHero: LFO_ADD, driven by the third process
+ 
+ -- Channels mixing
+ signal LACC		: std_logic_vector(23 downto 0);
+@@ -233,7 +235,7 @@
+ 					if CH(CHSEL).DDA = '0' then
+ 						WFWR_PEND  <= '1';
+ 						WFWR_CHSEL <= CHSEL;
+-						WFWR_ADDR  <= CH(CHSEL).WF_ADDR;
++						WFWR_ADDR  <= CS(CHSEL).WF_ADDR;
+ 						WFWR_DATA  <= DI(4 downto 0);
+ 					end if;
+ 					if CH(CHSEL).CHON = '1' then
+@@ -268,91 +270,91 @@
+ 	if rising_edge( CLK ) then
+ 		for i in 0 to 5 loop
+ 			if RESET_N = '0' then
+-				CH(i).GL_OUT <= (others => '0');
+-				CH(i).WF_CNT <= (others => '0');
+-				CH(i).LFSR <= (others => '0');
+-				CH(i).NG_CNT <= (others => '0');
+-				CH(i).LFO_CNT <= (others => '0');
++				CS(i).GL_OUT <= (others => '0');
++				CS(i).WF_CNT <= (others => '0');
++				CS(i).LFSR <= (others => '0');
++				CS(i).NG_CNT <= (others => '0');
++				CS(i).LFO_CNT <= (others => '0');
+ 			else
+ 				if CH(i).WF_RES = '1' then
+-					CH(i).WF_ADDR <= (others => '0');
++					CS(i).WF_ADDR <= (others => '0');
+ 				end if;
+ 				if CH(i).WF_INC = '1' then
+-					CH(i).WF_ADDR <= CH(i).WF_ADDR + 1;
++					CS(i).WF_ADDR <= CS(i).WF_ADDR + 1;
+ 				end if;
+ 
+ 				if CH(i).LFCTL /= "00" then
+-					CH(i).WF_OUT <= CH(i).WF_DATA(conv_integer(CH(i).WF_ADDR));
++					CS(i).WF_OUT <= CH(i).WF_DATA(conv_integer(CS(i).WF_ADDR));
+ 
+ 					if CH(i).LFTRG = '1' then
+-						CH(i).WF_ADDR <= (others => '0');
+-						CH(i).WF_CNT <= (CH(i).FREQ - 1) & "1";
+-						CH(i).LFO_CNT <= CH(i).LFO_FREQ - 1;
++						CS(i).WF_ADDR <= (others => '0');
++						CS(i).WF_CNT <= (CH(i).FREQ - 1) & "1";
++						CS(i).LFO_CNT <= CH(i).LFO_FREQ - 1;
+ 					else
+ 						if CLKEN = '1' then
+-							CH(i).LFO_CNT <= CH(i).LFO_CNT - 1;
+-							if CH(i).LFO_CNT = 0 then
+-								CH(i).LFO_CNT <= CH(i).LFO_FREQ - 1;
+-								CH(i).WF_CNT <= CH(i).WF_CNT - 1;
+-								if CH(i).WF_CNT = 0 then
+-									CH(i).WF_CNT <= (CH(i).FREQ - 1) & "1";
+-									CH(i).WF_ADDR <= CH(i).WF_ADDR + 1;
++							CS(i).LFO_CNT <= CS(i).LFO_CNT - 1;
++							if CS(i).LFO_CNT = 0 then
++								CS(i).LFO_CNT <= CH(i).LFO_FREQ - 1;
++								CS(i).WF_CNT <= CS(i).WF_CNT - 1;
++								if CS(i).WF_CNT = 0 then
++									CS(i).WF_CNT <= (CH(i).FREQ - 1) & "1";
++									CS(i).WF_ADDR <= CS(i).WF_ADDR + 1;
+ 								end if;
+ 							end if;
+ 						end if;
+ 					end if;
+ 				elsif CH(i).CHON = '0' then
+-					CH(i).WF_CNT <= (CH(i).FREQ - 1 + CH(i).LFO_ADD) & "1";
++					CS(i).WF_CNT <= (CH(i).FREQ - 1 + CL(i).LFO_ADD) & "1";
+ 				elsif CH(i).DDA = '0' then
+-					CH(i).WF_OUT <= CH(i).WF_DATA(conv_integer(CH(i).WF_ADDR));
++					CS(i).WF_OUT <= CH(i).WF_DATA(conv_integer(CS(i).WF_ADDR));
+ 
+ 					if CLKEN = '1' then
+-						CH(i).WF_CNT <= CH(i).WF_CNT - 1;
+-						if CH(i).WF_CNT = 0 then
+-							CH(i).WF_CNT <= (CH(i).FREQ - 1 + CH(i).LFO_ADD) & "1";
+-							CH(i).WF_ADDR <= CH(i).WF_ADDR + 1;
++						CS(i).WF_CNT <= CS(i).WF_CNT - 1;
++						if CS(i).WF_CNT = 0 then
++							CS(i).WF_CNT <= (CH(i).FREQ - 1 + CL(i).LFO_ADD) & "1";
++							CS(i).WF_ADDR <= CS(i).WF_ADDR + 1;
+ 						end if;
+ 					end if;
+ 				end if;
+ 
+ 				if CH(i).NE = '0' then
+ 				if CH(i).NG_FREQ = "11111" then
+-						CH(i).NG_CNT <= "000000111111";
++						CS(i).NG_CNT <= "000000111111";
+ 					else
+-						CH(i).NG_CNT <= ( not(CH(i).NG_FREQ) - 1) & "1111111";
++						CS(i).NG_CNT <= ( not(CH(i).NG_FREQ) - 1) & "1111111";
+ 					end if;
+ 				else
+-					if CH(i).LFSR(0) = '0' then
+-						CH(i).NG_OUT <= "00000";
++					if CS(i).LFSR(0) = '0' then
++						CS(i).NG_OUT <= "00000";
+ 					else
+-						CH(i).NG_OUT <= "11111";
++						CS(i).NG_OUT <= "11111";
+ 					end if;
+ 
+ 					if CLKEN = '1' then
+-						CH(i).NG_CNT <= CH(i).NG_CNT - 1;
+-						if CH(i).NG_CNT = 0 then
++						CS(i).NG_CNT <= CS(i).NG_CNT - 1;
++						if CS(i).NG_CNT = 0 then
+ 							if CH(i).NG_FREQ = "11111" then
+-								CH(i).NG_CNT <= "000000111111";
++								CS(i).NG_CNT <= "000000111111";
+ 							else
+-								CH(i).NG_CNT <= ( not(CH(i).NG_FREQ) - 1) & "1111111";
++								CS(i).NG_CNT <= ( not(CH(i).NG_FREQ) - 1) & "1111111";
+ 							end if;
+-							if CH(i).LFSR = 0 then
+-								CH(i).LFSR(0) <= '1';
++							if CS(i).LFSR = 0 then
++								CS(i).LFSR(0) <= '1';
+ 							else
+-								CH(i).LFSR <= (CH(i).LFSR(0) xor CH(i).LFSR(1) xor CH(i).LFSR(11) xor CH(i).LFSR(12) xor CH(i).LFSR(17)) & CH(i).LFSR(17 downto 1);
++								CS(i).LFSR <= (CS(i).LFSR(0) xor CS(i).LFSR(1) xor CS(i).LFSR(11) xor CS(i).LFSR(12) xor CS(i).LFSR(17)) & CS(i).LFSR(17 downto 1);
+ 							end if;
+ 						end if;
+ 					end if;
+ 				end if;
+ 
+ 				if CH(i).CHON = '0' then
+-					CH(i).GL_OUT <= "10000";		-- Not zero; this should be midpoint in the range to reduce 'pop' sound
++					CS(i).GL_OUT <= "10000";		-- Not zero; this should be midpoint in the range to reduce 'pop' sound
+ 				elsif CH(i).DDA = '1' then
+-					CH(i).GL_OUT <= CH(i).DA_OUT;
++					CS(i).GL_OUT <= CH(i).DA_OUT;
+ 				elsif CH(i).NE = '1' then
+-					CH(i).GL_OUT <= CH(i).NG_OUT;
++					CS(i).GL_OUT <= CS(i).NG_OUT;
+ 				else
+-					CH(i).GL_OUT <= CH(i).WF_OUT;
++					CS(i).GL_OUT <= CS(i).WF_OUT;
+ 				end if;
+ 			end if;
+ 		end loop;
+@@ -365,19 +367,19 @@
+ 	if rising_edge( CLK ) then
+ 		if RESET_N = '0' then
+ 			for i in 0 to 5 loop
+-				CH(i).LFO_ADD <= (others => '0');
++				CL(i).LFO_ADD <= (others => '0');
+ 			end loop;
+ 		else
+ 			-- was: xor "1000" -- 4 bits against a 5-bit operand. See the file header.
+ 			-- Flip the MSB, converting the unsigned 0..31 sample to a signed
+ 			-- -16..+15 one, so DATA(4) is the sign bit the code below assumes.
+-			DATA := CH(1).WF_DATA(conv_integer(CH(1).WF_ADDR)) xor LFO_SIGN_CONVERT;
+-			CH(0).LFO_ADD(11 downto 8) <= DATA(4) & DATA(4) & DATA(4) & DATA(4);
++			DATA := CH(1).WF_DATA(conv_integer(CS(1).WF_ADDR)) xor LFO_SIGN_CONVERT;
++			CL(0).LFO_ADD(11 downto 8) <= DATA(4) & DATA(4) & DATA(4) & DATA(4);
+ 			case CH(1).LFCTL is
+-			when "01" =>   CH(0).LFO_ADD(7 downto 0) <= DATA(4) & DATA(4) & DATA(4) & DATA;
+-			when "10" =>   CH(0).LFO_ADD(7 downto 0) <= DATA(4) & DATA & "00";
+-			when "11" =>   CH(0).LFO_ADD(7 downto 0) <= DATA(3 downto 0) & "0000";
+-			when others => CH(0).LFO_ADD <= (others => '0');
++			when "01" =>   CL(0).LFO_ADD(7 downto 0) <= DATA(4) & DATA(4) & DATA(4) & DATA;
++			when "10" =>   CL(0).LFO_ADD(7 downto 0) <= DATA(4) & DATA & "00";
++			when "11" =>   CL(0).LFO_ADD(7 downto 0) <= DATA(3 downto 0) & "0000";
++			when others => CL(0).LFO_ADD <= (others => '0');
+ 			end case;
+ 		end if;
+ 	end if;
+@@ -445,7 +447,7 @@
+ 				end if;
+ 
+ 			when MIX_NEXT =>
+-				VT_ADDR <= CH(conv_integer(MIX_CNT)).GL_OUT
++				VT_ADDR <= CS(conv_integer(MIX_CNT)).GL_OUT
+ 					& ( "1011101" - CH(conv_integer(MIX_CNT)).AL - (CH(conv_integer(MIX_CNT)).LAL & "1") - (LMAL & "1") );
+ 				MIX <= MIX_LREAD;
+ 
+@@ -454,7 +456,7 @@
+ 
+ 			when MIX_LNEXT =>
+ 				LACC <= LACC + VT_DATA;
+-				VT_ADDR <= CH(conv_integer(MIX_CNT)).GL_OUT
++				VT_ADDR <= CS(conv_integer(MIX_CNT)).GL_OUT
+ 					& ( "1011101" - CH(conv_integer(MIX_CNT)).AL - (CH(conv_integer(MIX_CNT)).RAL & "1") - (RMAL & "1") );
+ 				MIX <= MIX_RREAD;
+ 

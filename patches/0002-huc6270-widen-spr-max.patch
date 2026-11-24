@@ -1,0 +1,11 @@
+--- a/rtl/huc6270.vhd
++++ b/rtl/huc6270.vhd
+@@ -315,7 +315,7 @@
+ 	signal SPR_OUT_X		: unsigned(9 downto 0);
+ 
+ 	signal SPR_CE			: std_logic;
+-	signal SPR_MAX			: integer range 0 to MAX_SPRITES-1;
++	signal SPR_MAX			: integer range 0 to 63; -- PCEHero: was MAX_SPRITES-1, but 63 is assigned when SP64=1
+ 	signal FETCH_DOT		: unsigned(2 downto 0);
+ 	signal FETCH_CE		: std_logic;
+ 	signal FDOT_CNT		: unsigned(2 downto 0);
