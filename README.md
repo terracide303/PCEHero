@@ -26,3 +26,8 @@ GPL-3 (`LICENSE`).
 
 ## Rules
 Add only, never delete. Facts carry where they came from; anything unchecked says so.
+
+## Community and support
+
+- **Discord:** join the PC Engine FPGA community: https://discord.gg/zsYdGqHXS
+- **Ko-fi:** this is an open project I build in my spare time. If it helps you, a coffee on [Ko-fi](https://ko-fi.com/terracide) helps me keep going.
