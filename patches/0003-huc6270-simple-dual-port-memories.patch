@@ -1,0 +1,118 @@
+--- a/rtl/huc6270.vhd
++++ b/rtl/huc6270.vhd
+@@ -344,12 +344,24 @@
+ 	signal SPR_LINE_Q           : bufDataArray_t;
+ 	signal SPR_LINE_WE 	: std_logic_vector(1 downto 0);
+ 	signal SPR_LINE_CLR 	: std_logic;
++	signal LB_CLR_WE		: std_logic_vector(1 downto 0);
++	signal LB_CLR_D		: std_logic_vector(1 downto 0);
++	type lbAddr_t is array (0 to 1) of std_logic_vector(8 downto 0);
++	type lbData_t is array (0 to 1) of std_logic_vector(9 downto 0);
++	signal LB_WR_ADDR		: lbAddr_t;
++	signal LB_WR_D			: lbData_t;
++	signal LB_RAW_Q		: lbData_t;
+ 	type SPColorArray_t is array (0 to 7) of std_logic_vector(8 downto 0);
+ 	signal SPR_COLOR		: SPColorArray_t; 
+ 	attribute altera_attribute of SPR_COLOR : signal is "-name AUTO_SHIFT_REGISTER_RECOGNITION OFF";
+ 
+ 	signal SAT_ADDR		: std_logic_vector(7 downto 0);
+ 	signal SAT_Q			: std_logic_vector(15 downto 0);
++	signal SAT_RAW_Q		: std_logic_vector(15 downto 0);
++	signal SAT_WR_ADDR	: std_logic_vector(7 downto 0);
++	signal SAT_WR_D		: std_logic_vector(15 downto 0);
++	signal SAT_WR_EN		: std_logic;
++	signal SAT_CLR_D		: std_logic;
+ 	signal CLR_A			: unsigned(7 downto 0);
+ 	signal CLR_WE			: std_logic;
+ 
+@@ -812,20 +824,28 @@
+ 	DMAS_SAT_WE <= DCK_CE when DMAS_EXEC = '1' and SLOT = CPU else '0'; 
+ 	SAT_ADDR <= std_logic_vector(SPR_EVAL_X) when CLR_WE = '0' else std_logic_vector(CLR_A);
+ 	
+-	SAT : entity work.dpram generic map (8,16)
++	-- PCEHero: simple dual-port. The original's port B also wrote zero at the
++	-- read address (CLR_WE). Both write sources now share one write port; the
++	-- DMA write wins if both fire in the same cycle (CLR_MEM is the reset-time
++	-- clear, DMA runs in the CPU slot). A cleared address reads back 0 on the
++	-- next cycle, as the original's write-first bypass did (SAT_CLR_D).
++	SAT_WR_ADDR <= DMAS_SAT_ADDR when DMAS_SAT_WE = '1' else SAT_ADDR;
++	SAT_WR_D    <= RAM_DI        when DMAS_SAT_WE = '1' else (others => '0');
++	SAT_WR_EN   <= DMAS_SAT_WE or CLR_WE;
++
++	SAT : entity work.sdpram generic map (8,16)
+ 	port map(
+ 		clock		=> CLK,
+-		
+-		data_a	=> RAM_DI,
+-		address_a=> DMAS_SAT_ADDR,
+-		wren_a	=> DMAS_SAT_WE,
+-		
+-		address_b=> SAT_ADDR,
+-		data_b   => (others => '0'),
+-		wren_b   => CLR_WE,
+-		q_b		=> SAT_Q
++		wr_addr	=> SAT_WR_ADDR,
++		wr_data	=> SAT_WR_D,
++		wr_en		=> SAT_WR_EN,
++		rd_addr	=> SAT_ADDR,
++		rd_data	=> SAT_RAW_Q
+ 	);
+ 
++	SAT_CLR_D <= (CLR_WE and not DMAS_SAT_WE) when rising_edge(CLK);
++	SAT_Q     <= (others => '0') when SAT_CLR_D = '1' else SAT_RAW_Q;
++
+ 	CLR_A  <= CLR_A + 1 when rising_edge(CLK);
+ 	CLR_WE <= CLR_MEM   when rising_edge(CLK);
+ 
+@@ -1136,31 +1156,29 @@
+ 	SPR_LINE_ADDR(0) <= std_logic_vector(SPR_OUT_X(9 downto 1)) when SPR_LINE_CLR = '1' else SPR_LINE_RENDER_ADDR(0);
+ 	SPR_LINE_ADDR(1) <= std_logic_vector(SPR_OUT_X(9 downto 1)) when SPR_LINE_CLR = '1' else SPR_LINE_RENDER_ADDR(1);
+ 	
+-	SPR_LINE_BUF0 : entity work.dpram generic map (9,10)
+-	port map(
+-		clock		=> CLK,
++	-- PCEHero: simple dual-port (see SAT). Render write (port A in the original)
++	-- wins over the line clear if both fire in the same cycle. After a clear
++	-- the read returns 0 on the next cycle, as the original bypass did.
++	LB_CLR_WE(0) <= SPR_LINE_CLR and DCK_CE and not SPR_OUT_X(0);
++	LB_CLR_WE(1) <= SPR_LINE_CLR and DCK_CE and SPR_OUT_X(0);
+ 
+-		address_a=> SPR_LINE_WR_ADDR(0),
+-		data_a	=> SPR_LINE_D(0),
+-		wren_a	=> SPR_LINE_WE(0),
++	LB : for i in 0 to 1 generate
++		LB_WR_ADDR(i) <= SPR_LINE_WR_ADDR(i) when SPR_LINE_WE(i) = '1' else SPR_LINE_ADDR(i);
++		LB_WR_D(i)    <= SPR_LINE_D(i)       when SPR_LINE_WE(i) = '1' else (others => '0');
+ 
+-		address_b=> SPR_LINE_ADDR(0),
+-		wren_b	=> SPR_LINE_CLR and DCK_CE and not SPR_OUT_X(0),
+-		q_b		=> SPR_LINE_Q(0)
+-	);
+-	
+-	SPR_LINE_BUF1 : entity work.dpram generic map (9,10)
+-	port map(
+-		clock		=> CLK,
+-
+-		address_a=> SPR_LINE_WR_ADDR(1),
+-		data_a	=> SPR_LINE_D(1),
+-		wren_a	=> SPR_LINE_WE(1),
++		SPR_LINE_BUF : entity work.sdpram generic map (9,10)
++		port map(
++			clock		=> CLK,
++			wr_addr	=> LB_WR_ADDR(i),
++			wr_data	=> LB_WR_D(i),
++			wr_en		=> SPR_LINE_WE(i) or LB_CLR_WE(i),
++			rd_addr	=> SPR_LINE_ADDR(i),
++			rd_data	=> LB_RAW_Q(i)
++		);
+ 
+-		address_b=> SPR_LINE_ADDR(1),
+-		wren_b	=> SPR_LINE_CLR and DCK_CE and SPR_OUT_X(0),
+-		q_b		=> SPR_LINE_Q(1)
+-	);
++		LB_CLR_D(i) <= (LB_CLR_WE(i) and not SPR_LINE_WE(i)) when rising_edge(CLK);
++		SPR_LINE_Q(i) <= (others => '0') when LB_CLR_D(i) = '1' else LB_RAW_Q(i);
++	end generate;
+ 
+ 	process(CLK, RST_N)
+ 	variable PX : unsigned(3 downto 0);

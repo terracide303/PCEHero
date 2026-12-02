@@ -1,0 +1,50 @@
+--- a/rtl/pce_top_extram.vhd
++++ b/rtl/pce_top_extram.vhd
+@@ -378,6 +378,9 @@
+ signal VCE_HSYNC_F, VCE_HSYNC_R, VCE_VSYNC_F, VCE_VSYNC_R: std_logic;
+ signal CLR_A	   : std_logic_vector(12 downto 0);
+ signal CLR_WE		: std_logic;
++signal WRAM_WE, WRAM_BYP : std_logic;
++signal WRAM_WA : std_logic_vector(12 downto 0);
++signal WRAM_WD, WRAM_HELD, WRAM_Q : std_logic_vector(7 downto 0);
+ 
+ signal VDC0_BORDER: std_logic;
+ signal VDC0_GRID	: std_logic_vector(1 downto 0);
+@@ -859,18 +862,28 @@
+ -- remove this. "Should" is not certain, and it is 4 block RAMs -- the whole
+ -- point of this build is to free those. So it is excluded explicitly.
+ generate_INTRAM: if (USE_INTERNAL_RAM /= 0) generate begin
+-RAM : entity work.dpram generic map (13,8)
++-- PCEHero: simple dual-port. CPU write wins over the reset-time clear; read
++-- returns the written data on the cycle after a write, as dpram's bypass did.
++WRAM_WE   <= CPU_CE and INT_RAM_SEL and not CPU_WR_N;
++WRAM_WA   <= RAM_A(12 downto 0) when WRAM_WE = '1' else CLR_A(12 downto 0);
++WRAM_WD   <= CPU_DO when WRAM_WE = '1' else (others => '0');
++RAM : entity work.sdpram generic map (13,8)
+ port map (
+ 	clock		=> CLK,
+-	address_a=> RAM_A,
+-	data_a	=> CPU_DO,
+-	wren_a	=> CPU_CE and INT_RAM_SEL and not CPU_WR_N,
+-	q_a		=> RAM_DO,
+-
+-	address_b=> CLR_A,
+-	data_b	=> (others => '0'),
+-	wren_b	=> CLR_WE
++	wr_addr	=> WRAM_WA,
++	wr_data	=> WRAM_WD,
++	wr_en		=> WRAM_WE or CLR_WE,
++	rd_addr	=> RAM_A(12 downto 0),
++	rd_data	=> WRAM_Q
+ );
++process (CLK)
++begin
++	if rising_edge(CLK) then
++		WRAM_BYP  <= WRAM_WE;
++		WRAM_HELD <= CPU_DO;
++	end if;
++end process;
++RAM_DO <= WRAM_HELD when WRAM_BYP = '1' else WRAM_Q;
+ end generate;
+ generate_NOINTRAM: if (USE_INTERNAL_RAM = 0) generate begin
+ 	-- read only when INT_RAM_SEL is '1', which cannot happen here

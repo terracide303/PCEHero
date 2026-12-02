@@ -1,0 +1,72 @@
+--- a/source/mister/HUC6280/HUC6280_MC.vhd
++++ b/source/mister/HUC6280/HUC6280_MC.vhd
+@@ -6983,32 +6983,62 @@
+ 
+ 	signal MI    		: MicroInst_r;
+ 	signal ALUFlags	: ALUCtrl_r;
++
++	-- PCEHero (yosys/ECP5): each table has its own registered read (no reset,
++	-- enabled only when that table is selected), so it maps to block RAM. MI is
++	-- then picked by SEL, which holds like the original MI did. SEL 0 is the
++	-- reset / STATE=0 constant.
++	constant MI_DEF : MicroInst_r := ("00","000","00","000","000","000000","001","000","000","0000","00000","0000",'1');
++	signal MI1, MI2, MI3 : MicroInst_r;
++	signal SEL : unsigned(1 downto 0);
+ 
+ begin
+ 	
+ 	ALUFlags <= ALU_TAB(to_integer(unsigned(MI.ALUCtrl)));
+ 
+-	process(CLK, RST_N)
++	process(CLK)
+ 		variable N : unsigned(10 downto 0);
++	begin
++		if rising_edge(CLK) then
++			N := unsigned(IR)&STATE(2 downto 0);
++			if EN = '1' and STATE /= "00000" then
++				if STATE(4 downto 3) = "00" then
++					MI1 <= M_TAB1(to_integer(N));
++				end if;
++				if STATE(4 downto 3) = "01" then
++					MI2 <= M_TAB2(to_integer(N));
++				end if;
++				if STATE(4 downto 3) = "10" then
++					MI3 <= M_TAB3(to_integer(N));
++				end if;
++			end if;
++		end if;
++	end process;
++
++	process(CLK, RST_N)
+ 	begin
+ 		if RST_N = '0' then
+-			MI <= ("00","000","00","000","000","000000","001","000","000","0000","00000","0000",'1');
++			SEL <= "00";
+ 		elsif rising_edge(CLK) then
+ 			if EN = '1' then
+-				N := unsigned(IR)&STATE(2 downto 0);
+ 				if STATE = "00000" then
+-					MI <= ("00","000","00","000","000","000000","001","000","000","0000","00000","0000",'1');
++					SEL <= "00";
+ 				elsif STATE(4 downto 3) = "00" then
+-					MI <= M_TAB1(to_integer(N));
++					SEL <= "01";
+ 				elsif STATE(4 downto 3) = "01" then
+-					MI <= M_TAB2(to_integer(N));
++					SEL <= "10";
+ 				elsif STATE(4 downto 3) = "10" then
+-					MI <= M_TAB3(to_integer(N));
++					SEL <= "11";
+ 				end if;
+ 			end if;
+ 		end if;
+ 	end process;
+ 
++	MI <= MI1 when SEL = "01" else
++	      MI2 when SEL = "10" else
++	      MI3 when SEL = "11" else
++	      MI_DEF;
++
+ 	M <= (MI.STATE_CTRL,
+ 			MI.ADDR_BUS,
+ 			MI.LOAD_SDLH,
