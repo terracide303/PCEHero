@@ -1,0 +1,45 @@
+ROM content check PASSED: reset vector $E127 found at $1FFE (R-Type II)
+VRAM0 initialised to zeros
+RESET released after 40000 cycles
+VRAM WR  #1 A=0000 D=0000 @ 7846234506000 fs
+VRAM WR  #2 A=0000 D=0000 @ 7846257654000 fs
+VRAM WR  #3 A=0000 D=0000 @ 7846280802000 fs
+VRAM WR  #4 A=0000 D=0000 @ 7846303950000 fs
+VRAM WR  #5 A=0000 D=0000 @ 7846327098000 fs
+VRAM WR  #6 A=0000 D=0000 @ 7846350246000 fs
+VRAM WR  #7 A=0001 D=0000 @ 7848734490000 fs
+VRAM WR  #8 A=0001 D=0000 @ 7848757638000 fs
+VRAM WR  #9 A=0001 D=0000 @ 7848780786000 fs
+VRAM WR  #10 A=0001 D=0000 @ 7848803934000 fs
+VRAM WR  #11 A=0001 D=0000 @ 7848827082000 fs
+VRAM WR  #12 A=0001 D=0000 @ 7848850230000 fs
+VRAM WR  #13 A=0002 D=0000 @ 7851234474000 fs
+VRAM WR  #14 A=0002 D=0000 @ 7851257622000 fs
+VRAM WR  #15 A=0002 D=0000 @ 7851280770000 fs
+VRAM WR  #16 A=0002 D=0000 @ 7851303918000 fs
+VRAM WR  #17 A=0002 D=0000 @ 7851327066000 fs
+VRAM WR  #18 A=0002 D=0000 @ 7851350214000 fs
+VRAM WR  #19 A=0003 D=0000 @ 7853734458000 fs
+VRAM WR  #20 A=0003 D=0000 @ 7853757606000 fs
+VRAM WR  ... further writes not logged individually, final count reported at end of run.
+SIM_DONE after 20000000 cycles post-reset.
+VRAM DUMP  5105 non-zero words written to sim/vram_golden.txt
+VRAM MAP  $0000  writes=24912  addr_presented=8264497
+VRAM MAP  $0800  writes=49152  addr_presented=8695224
+VRAM MAP  $1000  writes=12288  addr_presented=109098
+VRAM MAP  $1800  writes=18432  addr_presented=445248
+VRAM MAP  $2000  writes=24576  addr_presented=757230
+VRAM MAP  $2800  writes=18432  addr_presented=423744
+VRAM MAP  $3000  writes=12288  addr_presented=109116
+VRAM MAP  $3800  writes=12288  addr_presented=109116
+VRAM MAP  $4000  writes=12288  addr_presented=109110
+VRAM MAP  $4800  writes=12288  addr_presented=109116
+VRAM MAP  $5000  writes=12288  addr_presented=109128
+VRAM MAP  $5800  writes=12288  addr_presented=109116
+VRAM MAP  $6000  writes=12288  addr_presented=109122
+VRAM MAP  $6800  writes=17088  addr_presented=208554
+VRAM MAP  $7000  writes=12288  addr_presented=109116
+VRAM MAP  $7800  writes=12288  addr_presented=263466
+VRAM MAP  write word-address range $0000 .. $7FFF
+VRAM WR  total this run: 275472
+simulation stopped @463886024166ps

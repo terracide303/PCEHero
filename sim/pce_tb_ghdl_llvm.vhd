@@ -525,9 +525,9 @@ begin
     begin
         if rising_edge(CLK) then
             if VRAM0_WE = '1' then
-                vram_mem(to_integer(unsigned(VRAM0_A(14 downto 0)))) := VRAM0_DI;
+                vram_mem(to_integer(unsigned(VRAM0_A(14 downto 0)))) := VRAM0_DO;
             end if;
-            VRAM0_DO <= vram_mem(to_integer(unsigned(VRAM0_A(14 downto 0))));
+            VRAM0_DI <= vram_mem(to_integer(unsigned(VRAM0_A(14 downto 0))));
         end if;
     end process;
 
@@ -651,7 +651,7 @@ begin
             count := count + 1;
             if count <= 20 then
                 report "VRAM WR  #" & integer'image(count) & " A=" &
-                       to_hstring(VRAM0_A) & " D=" & to_hstring(VRAM0_DI) &
+                       to_hstring(VRAM0_A) & " D=" & to_hstring(VRAM0_DO) &
                        " @ " & time'image(now);
             elsif count = 21 then
                 report "VRAM WR  ... further writes not logged individually, " &
