@@ -736,6 +736,49 @@ begin
     end process;
 
     -- Run for SIM_CYCLES after reset releases, then stop.
+    -- PCEHero: frame capture. One text file per frame in sim/frames/: one line
+    -- per scanline, one hex digit each for R, G, B (0..7) per pixel. A frame is
+    -- the span where VIDEO_VBL = '0'; pixels are taken on VIDEO_CE outside HBL.
+    frame_capture : process
+        file     fh : text;
+        variable ln : line;
+        variable st : file_open_status;
+        variable n  : natural := 0;
+        variable open_f : boolean := false;
+        variable last_vbl, last_hbl : std_logic := '1';
+        variable row : string(1 to 2048);
+        variable rl  : natural := 0;
+        variable lines_in_frame : natural := 0;
+    begin
+        wait until rising_edge(CLK);
+        if VIDEO_VBL = '0' and last_vbl = '1' then
+            n := n + 1;
+            lines_in_frame := 0; rl := 0;
+            file_open(st, fh, "sim/frames/frame_" & integer'image(n) & ".txt", WRITE_MODE);
+            open_f := (st = OPEN_OK);
+        end if;
+        if open_f then
+            if VIDEO_HBL = '0' and VIDEO_VBL = '0' and VIDEO_CE = '1' then
+                if rl + 3 <= 2048 then
+                    row(rl+1) := character'val(to_integer(unsigned(VIDEO_R)) + 48);
+                    row(rl+2) := character'val(to_integer(unsigned(VIDEO_G)) + 48);
+                    row(rl+3) := character'val(to_integer(unsigned(VIDEO_B)) + 48);
+                    rl := rl + 3;
+                end if;
+            end if;
+            if VIDEO_HBL = '1' and last_hbl = '0' and rl > 0 then
+                write(ln, row(1 to rl));
+                writeline(fh, ln);
+                rl := 0; lines_in_frame := lines_in_frame + 1;
+            end if;
+            if VIDEO_VBL = '1' and last_vbl = '0' then
+                file_close(fh);
+                open_f := false;
+            end if;
+        end if;
+        last_vbl := VIDEO_VBL; last_hbl := VIDEO_HBL;
+    end process;
+
     run_ctrl : process
     begin
         wait until RESET = '0';
