@@ -9,7 +9,10 @@ module sdram_model #(
     parameter ADDR_BITS = 13,
     parameter COL_BITS  = 9,
     parameter DATA_BITS = 16,
-    parameter BANK_BITS = 2     // PCEHero: 0 = only bank 0 is modelled (the controller never uses another), 4M words instead of 16M
+    parameter BANK_BITS = 2,    // PCEHero: 0 = only bank 0 is modelled (the controller never uses another), 4M words instead of 16M
+    // PCEHero: minimum times in ns, ASSUMED for a W9825G6KH-6 from memory of its datasheet (check them against the datasheet). Violations are counted and printed.
+    parameter real T_RCD = 18.0,  // ACTIVE to READ/WRITE
+    parameter real T_RC  = 63.0   // ACTIVE to the next ACTIVE of the same bank
 )(
     input                       clk,
     input                       cke,
@@ -39,6 +42,7 @@ module sdram_model #(
     reg [DATA_BITS-1:0] pipe [0:CAS_LATENCY];
     reg [CAS_LATENCY:0] pvalid;
     integer i;
+    real t_act [0:3]; integer violations = 0; initial for (i = 0; i < 4; i = i + 1) t_act[i] = -1000.0;
 
     function [31:0] lin_addr(input [1:0] b, input [ADDR_BITS-1:0] r, input [COL_BITS-1:0] c);
         lin_addr = (((BANK_BITS == 0) ? 2'b00 : b) << (ADDR_BITS+COL_BITS)) | (r << COL_BITS) | c;
@@ -60,12 +64,17 @@ module sdram_model #(
         pvalid[CAS_LATENCY] <= 1'b0;
         if (cke && !cs_n) begin
             case (cmd)
-              CMD_ACT: active_row[ba] <= addr;
+              CMD_ACT: begin
+                  if ($realtime - t_act[ba] < T_RC) begin violations = violations + 1; $display("SDRAM MODEL: tRC violated at %0t (%0f ns)", $time, $realtime - t_act[ba]); end
+                  t_act[ba] = $realtime; active_row[ba] <= addr;
+              end
               CMD_WR: begin
+                  if ($realtime - t_act[ba] < T_RCD) begin violations = violations + 1; $display("SDRAM MODEL: tRCD violated at %0t (%0f ns)", $time, $realtime - t_act[ba]); end
                   if (!dqm[0]) mem[lin_addr(ba,active_row[ba],addr[COL_BITS-1:0])][7:0]  <= dq[7:0];
                   if (!dqm[1]) mem[lin_addr(ba,active_row[ba],addr[COL_BITS-1:0])][15:8] <= dq[15:8];
               end
               CMD_RD: begin
+                  if ($realtime - t_act[ba] < T_RCD) begin violations = violations + 1; $display("SDRAM MODEL: tRCD violated at %0t (%0f ns)", $time, $realtime - t_act[ba]); end
                   pipe[CAS_LATENCY]   <= mem[lin_addr(ba,active_row[ba],addr[COL_BITS-1:0])];
                   pvalid[CAS_LATENCY] <= 1'b1;
               end

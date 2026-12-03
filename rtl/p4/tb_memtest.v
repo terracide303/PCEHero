@@ -24,7 +24,8 @@ module tb_memtest;
         wait (dut.passes >= 1);
         #6000000;   // let the UART line finish (53 characters at 115200 baud)
         $display("\npasses %0d  errors %0d  failed %b  first bad: addr %h got %h exp %h  (accesses per pass %0d)", dut.passes, dut.errs, dut.failed, dut.bad_addr, dut.bad_got, dut.bad_exp, 65580);
-        $display(dut.errs == 0 ? "SDRAM MEMTEST: PASS" : "SDRAM MEMTEST: FAIL");
+        $display("model timing violations: %0d", sdram.violations);
+        if (dut.errs == 0 && sdram.violations == 0) $display("SDRAM MEMTEST: PASS"); else $display("SDRAM MEMTEST: FAIL");
         $finish;
     end
     initial begin #400000000 $display("TIMEOUT: no pass finished (phase %0d i %0d ready %b)", dut.phase, dut.i, dut.ready); $finish; end

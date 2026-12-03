@@ -34,7 +34,7 @@ module sdram_memtest_top (
     reg  [1:0]  ds = 2'b00;
     wire [15:0] dout; wire ready;
     wire [2:0] unused_ack;
-    sdram #(.DATA_WIDTH(16), .RAS_WIDTH(13), .CAS_WIDTH(9)) ctrl (
+    sdram #(.DATA_WIDTH(16), .RASCAS_DELAY(2), .RAS_WIDTH(13), .CAS_WIDTH(9)) ctrl (
         .sd_data(IO_sdram_dq), .sd_addr(O_sdram_addr), .sd_dqm(O_sdram_dqm), .sd_ba(O_sdram_ba), .sd_cs(O_sdram_cs_n),
         .sd_we(O_sdram_wen_n), .sd_ras(O_sdram_ras_n), .sd_cas(O_sdram_cas_n),
         .clk(clk), .reset_n(reset_n), .ready(ready), .sync(sync), .refresh(refresh),
