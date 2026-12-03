@@ -1,9 +1,10 @@
 // pce_audio_mix.v: the three sound sources of the PC Engine (PSG, CD-DA, ADPCM) mixed to one 16-bit stereo sample and handed to the HDMI transmitter's clock domain. New for PCEHero.
-// Levels are NOT tuned (no hardware, no reference recording): PSG and CD-DA at 1/2 each, ADPCM (mono) at 1/2 on both sides, sum clamped to 16 bit. Change the shifts below after listening.
+// Levels are NOT tuned by ear (no hardware yet). PSG goes through at full level, exactly as in PCEHeroTN, whose HDMI sound reached a TV (pcehero_nano_top.v passes o_psg_sl/sr unchanged as the HDMI sample);
+// CD-DA at 1/2 and ADPCM (mono) at 1/2 on both sides are guesses, the sum is clamped to 16 bit. Change the shifts below after listening.
 // Hand-over: the sample is made in clk_sys; a toggle handshake moves it to clk_pixel and it is copied into audio_l / audio_r only on `tick` (the clock after an edge of the 48 kHz clk_audio),
 // so the word the HDMI packet logic samples at the next clk_audio edge has been stable for half an audio period.
 module pce_audio_mix #(
-    parameter PSG_SHIFT = 1, CDDA_SHIFT = 1, ADPCM_SHIFT = 1      // right shifts (1 = half)
+    parameter PSG_SHIFT = 0, CDDA_SHIFT = 1, ADPCM_SHIFT = 1      // right shifts (1 = half)
 ) (
     input  wire               clk_sys,
     input  wire signed [15:0] psg_l, psg_r, cdda_l, cdda_r, adpcm,
