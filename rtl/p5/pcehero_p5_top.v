@@ -36,6 +36,7 @@ module pcehero_p5_top (
         .sd_clk(sdclk), .sd_cmd(sdcmd), .sd_dat(sddat),
         .mcu_din(mcu_din), .mcu_dout(mcu_dout), .mcu_clk(mcu_clk), .mcu_ss(mcu_ss), .mcu_intn(mcu_intn), .mcu_spare(1'b0),
         .osd_clk(clk_pix), .osd_enable(osd_enable), .osd_x(osd_x), .osd_y(osd_y), .osd_color(osd_color),
+        .cd_strobe(), .cd_start(), .cd_data_to_cd(), .cd_data_from_cd(8'h00), .cd_int(1'b0),
         .buttons({~s1_n, ~s0_n}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
         .dout(st_data), .dout_valid(st_valid), .loading(st_loading), .rom_bytes(rom_bytes), .loaded(st_loaded));
 

@@ -1,0 +1,93 @@
+diff -ruN a/src/main.c b/src/main.c
+--- a/src/main.c	2026-12-03 13:30:05
++++ b/src/main.c	2026-12-03 13:30:05
+@@ -8,6 +8,7 @@
+ #include "../config.h"
+ #include "../sysctrl.h"
+ #include "../sdc.h"
++#include "../pcecd/pcecd_link.h"
+ #include "../osd.h"
+ #include "../menu.h"
+ #include "../inifile.h"
+@@ -84,6 +85,7 @@
+     // user configure ones from the ini file. This will also
+     // start rom image transfers if specified in the ini file
+     sdc_mount_defaults();
++    pcecd_start();                       // PCEHero: the PC Engine CD drive (MiSTer's drive code), woken by FPGA interrupt bit 4
+ 
+     // finally run the ready action. This will usually get the core out of reset
+     // On setups not using core configs, just release FPGA from reset
+diff -ruN a/src/rp2040/CMakeLists.txt b/src/rp2040/CMakeLists.txt
+--- a/src/rp2040/CMakeLists.txt	2026-12-03 13:30:05
++++ b/src/rp2040/CMakeLists.txt	2026-12-03 13:30:18
+@@ -76,6 +76,10 @@
+ 	../hidparser.c
+ 	../hid.c
+ 	../sdc.c
++	../pcecd/pcecd_link.cpp
++	../pcecd/pcecd_poll.cpp
++	../pcecd/support/pcecd/pcecdd.cpp
++	../pcecd/support/pcecd/seektime.cpp
+ 	../osd_u8g2.c
+ 	../menu.c
+ 	../inifile.c
+@@ -147,6 +151,7 @@
+ target_include_directories(${PROJECT} PRIVATE
+       ${CMAKE_CURRENT_LIST_DIR}
+       ${CMAKE_CURRENT_LIST_DIR}/../fatfs/source
++      ${CMAKE_CURRENT_LIST_DIR}/../pcecd
+       ${CMAKE_CURRENT_LIST_DIR}/../u8g2/csrc
+       ${CMAKE_CURRENT_LIST_DIR}/../tusb_xinput
+       ${CMAKE_CURRENT_LIST_DIR}/../tusb_asix
+diff -ruN a/src/sdc.c b/src/sdc.c
+--- a/src/sdc.c	2026-12-03 13:30:05
++++ b/src/sdc.c	2026-12-03 13:30:05
+@@ -18,6 +18,7 @@
+ #include <task.h>
+ #endif
+ #include "sdc.h"
++#include "pcecd/pcecd_link.h"
+ #include "menu.h"
+ #include "sysctrl.h"
+ 
+@@ -722,6 +723,18 @@
+ // open a drive or rom image
+ int sdc_image_open(int drive, char *name) {
+   unsigned long start_sector = 0;
++
++  // PCEHero: drive slot PCE_CD_DRIVE is the CD-ROM. The .cue file is handed to the CD drive code (MiSTer's), which reads the tracks itself through FatFs;
++  // the FPGA is not told about a disk image. A null name ejects the disc.
++  if(drive == PCE_CD_DRIVE) {
++    if(!name) { pcecd_mount(""); return 0; }
++    char cuename[strlen(cwd[drive]) + strlen(name) + 2];
++    strcpy(cuename, cwd[drive]);
++    strcat(cuename, "/");
++    strcat(cuename, name);
++    sdc_debugf("CD: mounting %s", cuename);
++    return pcecd_mount(cuename) ? 0 : -1;
++  }
+ 
+   // close any file that may be open for this drive
+   if(fil[drive].flag) {
+diff -ruN a/src/sysctrl.c b/src/sysctrl.c
+--- a/src/sysctrl.c	2026-12-03 13:30:05
++++ b/src/sysctrl.c	2026-12-03 13:30:05
+@@ -10,6 +10,7 @@
+ #include "spi.h"
+ #include "sysctrl.h"
+ #include "sdc.h"
++#include "pcecd/pcecd_link.h"
+ #include "osd.h"
+ #include "menu.h"
+ #include "inifile.h"
+@@ -341,8 +342,8 @@
+   if(pending & 0x08) // irq 3 = SDC
+     sdc_handle_event();
+   
+-  //  if(pending & 0x10) // irq 4 = AUDIO
+-  //    audio_handle_event();
++  if(pending & 0x10) // irq 4 = PCEHero CD drive link (SPI target 5)
++    pcecd_handle_event();
+ }
+ 
+ #ifndef FPGA_BOOT_TIMEOUT

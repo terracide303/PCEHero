@@ -56,6 +56,13 @@ module pce_companion (
     output	  system_reset,
 `endif
 
+    // CD drive link (SPI target 5): the byte interface for rtl/cd/cd_spi.vhd, and its interrupt
+    output	  cd_strobe,
+    output	  cd_start,
+    output [7:0]  cd_data_to_cd,
+    input  [7:0]  cd_data_from_cd,
+    input	  cd_int,
+
     // rom loader interface
     output [7:0]  dout,
     output	  dout_valid,
@@ -149,14 +156,18 @@ mcu_spi mcu (
   .mcu_hid_strobe(mcu_hid_strobe),
   .mcu_osd_strobe(mcu_osd_strobe),
   .mcu_sdc_strobe(mcu_sdc_strobe),
+  .mcu_cd_strobe(cd_strobe),
   .mcu_start(mcu_data_start),
   .mcu_dout(mcu_data_out),
   .mcu_sys_din(sys_data_out),
   .mcu_hid_din(hid_data_out),
   .mcu_osd_din(osd_data_out),
-  .mcu_sdc_din(sdc_data_out)
+  .mcu_sdc_din(sdc_data_out),
+  .mcu_cd_din(cd_data_from_cd)
 );
 
+assign cd_start = mcu_data_start;
+assign cd_data_to_cd = mcu_data_out;
 wire [7:0] int_ack;
 `ifndef VERILATOR
 // these are provided externally in simulation
@@ -197,7 +208,7 @@ sysctrl sysctrl (
 	.system_buttons_order(system_buttons_order),
 
         .int_out_n(mcu_intn),
-        .int_in( { 4'b0000, sdc_int, 3'b000 }),
+        .int_in( { 3'b000, cd_int, sdc_int, 3'b000 }),
         .int_ack( int_ack ),
 
         .buttons( { buttons[1] || osd_combo, buttons[0] } ),

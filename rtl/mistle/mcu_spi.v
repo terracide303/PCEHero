@@ -1,3 +1,4 @@
+// PCEHero copy of MiSTle-Dev/snescore src/mistle/mcu_spi.v (GPL-3). One change, marked `PCEHero`: a fifth target (id 5) for the CD drive link.
 /*
     mcu_spi.v
 
@@ -19,11 +20,13 @@ module mcu_spi (
     output       mcu_hid_strobe,  // byte strobe for HID target
     output       mcu_osd_strobe,  // byte strobe for OSD target
     output       mcu_sdc_strobe,  // byte strobe for SD card target
+    output       mcu_cd_strobe,   // PCEHero: byte strobe for the CD target (target 5, rtl/cd/cd_spi.vhd)
     output       mcu_start,
     input  [7:0] mcu_sys_din,
     input  [7:0] mcu_hid_din,
     input  [7:0] mcu_osd_din,
     input  [7:0] mcu_sdc_din,
+    input  [7:0] mcu_cd_din,      // PCEHero: byte from the CD target to the MCU
     output [7:0] mcu_dout
 );
 
@@ -73,6 +76,7 @@ module mcu_spi (
   assign mcu_hid_strobe = spi_in_strobe && spi_target == 8'd1;
   assign mcu_osd_strobe = spi_in_strobe && spi_target == 8'd2;
   assign mcu_sdc_strobe = spi_in_strobe && spi_target == 8'd3;
+  assign mcu_cd_strobe  = spi_in_strobe && spi_target == 8'd5;   // PCEHero: target 5 = CD drive link
 
   reg [3:0] spi_in_cnt;
   reg [7:0] spi_in_data;
@@ -104,6 +108,7 @@ module mcu_spi (
 	   (spi_target == 8'd1) ? mcu_hid_din :
 	   (spi_target == 8'd2) ? mcu_osd_din :
 	   (spi_target == 8'd3) ? mcu_sdc_din :
+	   (spi_target == 8'd5) ? mcu_cd_din :
 	   8'h00;
 
   // setup data on rising edge of spi clock

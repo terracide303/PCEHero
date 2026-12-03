@@ -15,8 +15,11 @@ module tb_companion_spi;
     wire sdclk; wire sdcmd; wire [3:0] sddat;
     pullup (sdcmd); pullup (sddat[0]); pullup (sddat[1]); pullup (sddat[2]); pullup (sddat[3]);
     wire osd_enable; wire [14:0] osd_color;
+    wire cd_strobe, cd_start; wire [7:0] cd_to; reg [7:0] cd_from = 8'hA7; integer cd_bytes = 0, cd_starts = 0; reg [7:0] cd_last = 0;
+    always @(posedge clk) if (cd_strobe) begin cd_bytes <= cd_bytes + 1; cd_last <= cd_to; if (cd_start) cd_starts <= cd_starts + 1; end
     pce_companion dut (.clk(clk), .resetn(resetn), .sd_clk(sdclk), .sd_cmd(sdcmd), .sd_dat(sddat),
         .mcu_din(mcu_din), .mcu_dout(mcu_dout), .mcu_clk(mcu_clk), .mcu_ss(mcu_ss), .mcu_intn(mcu_intn), .mcu_spare(1'b0),
+        .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_data_to_cd(cd_to), .cd_data_from_cd(cd_from), .cd_int(1'b0),
         .osd_clk(clk), .osd_enable(osd_enable), .osd_x(8'd0), .osd_y(8'd0), .osd_color(osd_color), .buttons(2'b00),
         .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
         .dout(dout), .dout_valid(dout_valid), .loading(loading), .rom_bytes(rom_bytes), .loaded(loaded));
@@ -52,6 +55,14 @@ module tb_companion_spi;
         begin_msg; xfer(0); xfer(4); xfer("R"); xfer(0); end_msg; #500;
         $display("system_reset after R=0: %b", system_reset);
         if (system_reset !== 1'b0) errors = errors + 1;
+        // 5. target 5 (the CD link): the bytes after the target byte arrive with a strobe, the first of them with start, and what the CD side puts on cd_data_from_cd is what the MCU reads
+        cd_bytes = 0; cd_starts = 0;
+        begin_msg; xfer(5); xfer(8'h11); xfer(8'h22); xfer(8'h33); end_msg; #500;
+        $display("target 5: %0d strobes, %0d with start, last byte %h", cd_bytes, cd_starts, cd_last);
+        if (cd_bytes != 3 || cd_starts != 1 || cd_last !== 8'h33) errors = errors + 1;
+        begin_msg; xfer(5); xfer(0); xfer(0); xfer(0); end_msg;
+        $display("target 5 read: %h (expect a7)", rx);
+        if (rx !== 8'hA7) errors = errors + 1;
         if (errors == 0) $display("COMPANION SPI: PASS"); else $display("COMPANION SPI: FAIL (%0d)", errors);
         $finish;
     end
