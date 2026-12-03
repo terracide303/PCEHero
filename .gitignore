@@ -1,0 +1,3 @@
+rtl/p3/gen/
+*.bit
+sim/work/
