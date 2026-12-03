@@ -1,0 +1,38 @@
+// rom_sdram_wrap.v: pce_rom_sdram3 + snescore's SDRAM controller + the SDRAM clock pin, with the unused channels tied off. One module for the VHDL top to instantiate.
+// SDRAM pins are named as in the working 45F ports (MiniMig/snescore snestang.lpf: O_sdram_*, IO_sdram_dq).
+module rom_sdram_wrap (
+    input  wire        clk_sys,
+    input  wire        rom_rd,
+    input  wire [21:0] rom_a,
+    input  wire [21:0] mask,
+    output wire [7:0]  rom_do,
+    output wire        rom_rdy,
+    input  wire        clk,                 // SDRAM clock domain (85.714 MHz)
+    input  wire        resetn,
+    output wire [21:0] ld_src_addr,         // loader: word address into the ROM image, data must follow one clock later
+    input  wire [15:0] ld_src_data,
+    output wire        ld_done,
+    output wire        O_sdram_clk, O_sdram_cke, O_sdram_cs_n, O_sdram_cas_n, O_sdram_ras_n, O_sdram_wen_n,
+    inout  wire [15:0] IO_sdram_dq,
+    output wire [12:0] O_sdram_addr,
+    output wire [1:0]  O_sdram_ba, O_sdram_dqm
+);
+    wire [22:1] sd_addr; wire [15:0] sd_din, sd_dout; wire sd_we, sd_req, sd_ack, sd_done, ready;
+    pce_rom_sdram3 #(.LD_WORDS(4096)) adapter (.clk_sys(clk_sys), .rom_rd(rom_rd), .rom_a(rom_a), .mask(mask), .rom_do(rom_do), .rom_rdy(rom_rdy),
+        .clk(clk), .sd_addr(sd_addr), .sd_din(sd_din), .sd_we(sd_we), .sd_req(sd_req), .sd_ack(sd_ack), .sd_dout(sd_dout), .sd_done(sd_done),
+        .sd_ready(ready), .ld_src_addr(ld_src_addr), .ld_src_data(ld_src_data), .ld_done(ld_done));
+    sdram_snes #(.FREQ(85_714_000)) ctrl (
+        .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_DQM(O_sdram_dqm), .SDRAM_BA(O_sdram_ba), .SDRAM_nCS(O_sdram_cs_n),
+        .SDRAM_nWE(O_sdram_wen_n), .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n), .SDRAM_CKE(O_sdram_cke),
+        .clk(clk), .mclk(1'b0), .clkref(1'b0), .resetn(resetn),
+        .rom_addr(sd_addr), .rom_din(sd_din), .rom_dout(sd_dout), .rom_done(sd_done), .rom_gsu(1'b0), .rom_req(sd_req), .rom_req_ack(sd_ack), .rom_we(sd_we), .rom_ds(2'b11),
+        .wram_addr(17'h0), .wram_din(8'h0), .wram_dout(), .wram_req(1'b0), .wram_req_ack(), .wram_we(1'b0),
+        .bsram_addr(20'h0), .bsram_din(16'h0), .bsram_ds(2'b11), .bsram_dout(), .bsram_req(1'b0), .bsram_req_ack(), .bsram_done(), .bsram_we(1'b0), .bsram_gsu(1'b0),
+        .aram_addr(16'h0), .aram_din(8'h0), .aram_dout(), .aram_req(1'b0), .aram_req_ack(), .aram_we(1'b0),
+        .vram1_addr(15'h0), .vram1_din(8'h0), .vram1_dout(), .vram1_req(1'b0), .vram1_ack(), .vram1_we(1'b0),
+        .vram2_addr(15'h0), .vram2_din(8'h0), .vram2_dout(), .vram2_req(1'b0), .vram2_ack(), .vram2_we(1'b0), .vram_pending(1'b0),
+        .rv_addr(22'h0), .rv_din(16'h0), .rv_ds(2'b00), .rv_dout(), .rv_req(1'b0), .rv_req_ack(), .rv_we(1'b0),
+        .refreshing(), .total_refresh(), .ready(ready));
+    // SDRAM clock pin: the controller clock inverted, through a DDR output (as MiniMig `ddr_sdramclk` and snescore `ddr_fclk_p`)
+    ODDRX1F ddr_sdramclk (.D0(1'b0), .D1(1'b1), .Q(O_sdram_clk), .SCLK(clk), .RST(1'b0));
+endmodule
