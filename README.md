@@ -9,6 +9,9 @@ Nano version and `PCEHero` the ECP5 one.
 ## Status (2026-12-03)
 The core builds and simulates for the ECP5 in the open flow, with a test picture over HDMI (simulation, place and route); nothing has run on a board yet. See `docs/RESUME_HERE.md`. (The line above, "nothing built yet", is the 2026-11-24 text.)
 
+## Board (confirmed 2026-12-03)
+The devboard is the **IcePi Zero 45F**, the board MiSTle-Dev's MiniMig and snescore call `icepi-zero-xl`. Their `icepi-zero-xl` pin files, clocks and top levels are the reference; the "confirm the carrier" note below is settled.
+
 ## Two targets
 | | chip | role |
 |---|---|---|
