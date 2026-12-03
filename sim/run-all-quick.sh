@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs the quick simulations one after the other and prints one line each: PASS / FAIL (a script counts as PASS when its output has "PASS" and no "FAIL").
+# The memtest with -DBREAK is a negative control: it must FAIL, and that counts as OK. About 10 to 15 minutes in all. From the repo root:
+#   TN=<PCEHeroTN checkout> OSS_CAD=<suite> SPACE_FREE_SUITE=<symlink to the suite without a space> WORK=<work folder without spaces> sh sim/run-all-quick.sh
+# WORK is made with:  TN=... sh rtl/prep-core.sh WORK   (once). Not in the list (long or needs more): sim/run-sim.sh, rtl/p3/sim_p3.sh, the builds.
+HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE")
+[ -n "$WORK" ] && [ -n "$OSS_CAD" ] && [ -n "$SPACE_FREE_SUITE" ] && [ -d "$TN/rtl" ] || { echo "set TN, WORK, OSS_CAD and SPACE_FREE_SUITE (see the header)"; exit 2; }
+cd "$REPO"; BAD=0
+run() {   # run NAME EXPECT(pass|fail) COMMAND...
+    name=$1; want=$2; shift 2
+    out=$("$@" 2>&1); p=$(echo "$out" | grep -c "PASS"); f=$(echo "$out" | grep -c "FAIL")
+    if [ "$want" = pass ]; then [ "$p" -gt 0 ] && [ "$f" -eq 0 ] && r=PASS || r=FAIL; else [ "$f" -gt 0 ] && r="FAIL (expected, negative control)" || r="UNEXPECTED PASS"; fi
+    echo "$r  $name"; case "$r" in PASS|"FAIL (expected"*) ;; *) BAD=$((BAD+1));; esac
+}
+run "cd_spi byte-level link"                 pass sh rtl/cd/sim_cd_spi.sh
+run "CD path: TUR, dir info, READ(6), audio" pass sh rtl/cd/sim_cd_scsi.sh
+run "pce_companion SPI handshake"            pass sh rtl/mistle/sim_companion_spi.sh
+run "SDRAM memtest (snescore controller)"    pass sh rtl/p4/sim_memtest3.sh
+run "SDRAM memtest, one bit broken"          fail sh rtl/p4/sim_memtest3.sh -DBREAK
+run "ROM adapter, 384 KB image"              pass sh rtl/p4/sim_rom_big.sh 393216
+run "CD RAM client"                          pass sh rtl/p6/sim_ram_sdram.sh
+run "HDMI audio, stand-in raster"            pass sh rtl/p7/sim_hdmi_audio.sh
+run "HDMI audio, real scaler raster"         pass sh rtl/p7/sim_hdmi_audio_real.sh
+run "whole core + CD: TUR and CD RAM"        pass sh sim/run-cd-core-sim.sh "$WORK"
+run "whole core + CD: READ(6) sector"        pass sh sim/run-cd-core-sim.sh "$WORK" read6
+run "whole core + CD: CD-DA play"            pass sh sim/run-cd-core-sim.sh "$WORK" play
+run "whole core + CD: real RAM client"       pass sh sim/run-cd-sdram-sim.sh "$WORK"
+[ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
+exit $BAD
