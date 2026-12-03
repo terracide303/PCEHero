@@ -6,6 +6,9 @@ It is the ECP5 port of **PCEHeroTN** (the core that runs on the Tang Nano 20K). 
 other cores: `MSXHeroTN` is the Tang Nano version and `MSXHero` the ECP5 port; here `PCEHeroTN` is the Tang
 Nano version and `PCEHero` the ECP5 one.
 
+## Status (2026-12-03)
+The core builds and simulates for the ECP5 in the open flow, with a test picture over HDMI (simulation, place and route); nothing has run on a board yet. See `docs/RESUME_HERE.md`. (The line above, "nothing built yet", is the 2026-11-24 text.)
+
 ## Two targets
 | | chip | role |
 |---|---|---|
