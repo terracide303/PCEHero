@@ -25,7 +25,7 @@ D="$WORK/$([ $PATCHED = 1 ] && echo patched || echo original)"
 rm -rf "$D"; mkdir -p "$D/tn" "$D/run/sim/frames" "$D/run/roms"
 cp -R "$TN/rtl" "$D/tn/rtl"; mkdir -p "$D/tn/source"; cp -R "$TN/source/mister" "$D/tn/source/mister"
 if [ $PATCHED = 1 ]; then
-  for p in 0002 0003 0004 0005 0006 0008; do for f in "$REPO"/patches/$p-*.patch; do patch -s -p1 -d "$D/tn" < "$f"; done; done
+  for p in 0002 0003 0004 0005 0006 0008 0009; do for f in "$REPO"/patches/$p-*.patch; do patch -s -p1 -d "$D/tn" < "$f"; done; done
   cp "$REPO/patches/sdpram.vhd" "$D/tn/rtl/sdpram.vhd"
 fi
 cp "$HERE/pce_tb_ghdl_llvm.vhd" "$D/pce_tb_ghdl_llvm.vhd"

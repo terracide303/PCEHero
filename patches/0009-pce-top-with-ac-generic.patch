@@ -1,0 +1,31 @@
+PCEHero 0009: generic WITH_AC (default 1, as before). With WITH_CD = 1 and WITH_AC = 0 the CD unit is built without the Arcade Card: no ARCADE_CARD entity
+(a SystemVerilog file that the open flow would have to bind from VHDL) and no 2 MB RAM window. CD-ROM2 and Super CD games do not use the Arcade Card.
+---
+--- a/rtl/pce_top_extram.vhd
++++ b/rtl/pce_top_extram.vhd
+@@ -41,6 +41,7 @@
+ 		-- Changed for PCEHeroTN; see the header.
+ 		LITE : integer := 1;             -- no cheats, no SuperGrafx
+ 		WITH_CD : integer := 0;          -- no CD unit, no Arcade Card
++		WITH_AC : integer := 1;          -- PCEHero: 0 = with the CD unit but without the Arcade Card (its 2 MB RAM and the SystemVerilog ARCADE_CARD are not needed for CD-ROM2 games)
+ 		PSG_O_WIDTH: integer := 16;
+ 		MAX_SPRITES: integer := 64;      -- the real hardware's limit
+ 		-- **MUST BE 1. Setting this to 0 broke the machine completely.**
+@@ -985,7 +986,7 @@
+ EXT_RAM_RD <= CPU_PRE_RD and EXT_RAM_SEL;
+ EXT_RAM_WR <= CPU_PRE_WR and EXT_RAM_SEL;
+ 
+-generate_AC: if (WITH_CD /= 0) generate begin
++generate_AC: if (WITH_CD /= 0 and WITH_AC /= 0) generate begin
+ AC : ARCADE_CARD
+ port map(
+ 	CLK     => CLK,
+@@ -1004,7 +1005,7 @@
+ );
+ end generate;
+ 
+-generate_NOAC: if (WITH_CD = 0) generate begin
++generate_NOAC: if (WITH_CD = 0 or WITH_AC = 0) generate begin
+ 	AC_DO       <= (others => '0');
+ 	AC_SEL_N    <= '1';
+ 	AC_RAM_CS_N <= '1';

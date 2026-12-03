@@ -138,7 +138,7 @@ begin
         port map (
             RESET => reset_s, COLD_RESET => reset_s, CLK => clk,
             ROM_RD => rom_rd, ROM_RDY => rom_rdy, ROM_A => rom_a, ROM_DO => rom_do,
-            ROM_SZ => rom_sz, ROM_POP => '1', ROM_CLKEN => rom_clken,
+            ROM_SZ => rom_sz, ROM_POP => '0', ROM_CLKEN => rom_clken,   -- ROM_POP as PCEHeroTN: '1' would put $40-$7F (big HuCards, Super CD RAM) on a 32 KB RAM
             BRM_A => brm_a, BRM_DI => brm_di, BRM_DO => x"00", BRM_WE => brm_we,
             VRAM0_A => vram0_a, VRAM0_DO => vram0_do, VRAM0_RD => vram0_rd,
             VRAM0_WE => vram0_we, VRAM0_DI => vram0_di,

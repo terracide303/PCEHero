@@ -1,0 +1,16 @@
+PCEHero 0010: CEGen.vhd, initial value of the clock sum.
+`variable CLK_SUM : integer;` starts at integer'left (-2^31), but the asynchronous reset sets it to 0. yosys cannot build a flip-flop whose reset value differs
+from its initial value ("cannot be legalized: unsupported initial value and async reset value combination"), and the CD block uses two CEGen (CDDA and ADPCM clock enables).
+With `:= 0` both agree. No change in behaviour: every CEGen is reset first.
+---
+--- a/source/mister/CEGen.vhd
++++ b/source/mister/CEGen.vhd
+@@ -17,7 +17,7 @@
+ ARCHITECTURE SYN OF CEGen IS
+ BEGIN
+ 	process( RST_N, CLK )
+-	variable CLK_SUM : integer;
++	variable CLK_SUM : integer := 0;
+ 	begin
+ 		if RST_N = '0' then
+ 			CLK_SUM := 0;
