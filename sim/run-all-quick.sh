@@ -25,5 +25,6 @@ run "whole core + CD: TUR and CD RAM"        pass sh sim/run-cd-core-sim.sh "$WO
 run "whole core + CD: READ(6) sector"        pass sh sim/run-cd-core-sim.sh "$WORK" read6
 run "whole core + CD: CD-DA play"            pass sh sim/run-cd-core-sim.sh "$WORK" play
 run "whole core + CD: real RAM client"       pass sh sim/run-cd-sdram-sim.sh "$WORK"
+run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD
