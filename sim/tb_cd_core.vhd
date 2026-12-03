@@ -3,7 +3,7 @@
 -- and reports through VRAM writes, which the core's UART logger sends out. PASS only if the 32 lines are what the program must produce.
 library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all; use std.textio.all;
 entity tb_cd_core is
-    generic (ROM_FILE : string := "rom.hex"; SIM_CYCLES : natural := 600000; MODE : natural := 0);   -- MODE 1: the ROM does READ(6) of one sector (make_cd_rom.py --read6)
+    generic (ROM_FILE : string := "rom.hex"; SIM_CYCLES : natural := 600000; MODE : natural := 0);   -- MODE 1: the ROM does READ(6) of one sector (make_cd_rom.py --read6); MODE 2: the ROM sends the play command (--play), the MCU model gives one audio sector, the CD-DA samples at the core's output are checked
 end entity;
 architecture sim of tb_cd_core is
     signal clk, clk_pix : std_logic := '0';
@@ -27,7 +27,7 @@ architecture sim of tb_cd_core is
     shared variable fails : natural := 0;
     function hexd(n : natural) return character is begin if n < 10 then return character'val(48 + n); else return character'val(55 + n); end if; end function;
     signal done, rx_done : boolean := false;
-    signal cmds_seen : natural := 0;
+    signal cmds_seen : natural := 0; signal audio_pairs : natural := 0;
 begin
     clk <= not clk after 11667 ps when not done;
     clk_pix <= not clk_pix after 17500 ps when not done;
@@ -70,6 +70,13 @@ begin
                 report "MCU: command " & integer'image(to_integer(unsigned(w(7 downto 0))));
                 if w(7 downto 0) = x"00" then
                     byte(x"01", '1'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0');        -- SET: status good, message good
+                elsif w(7 downto 0) = x"D8" and MODE = 2 then                                                       -- SAPSP: one audio sector, pair n = (n + 1, 1000 + n) 16-bit signed, then status good
+                    byte(x"02", '1'); byte(x"03", '0'); byte(x"30", '0'); byte(x"09", '0');                         -- DATA, channel 3, 2352 bytes
+                    for n in 0 to 587 loop
+                        byte(std_logic_vector(to_unsigned((n + 1) mod 256, 8)), '0'); byte(std_logic_vector(to_unsigned((n + 1) / 256, 8)), '0');
+                        byte(std_logic_vector(to_unsigned((1000 + n) mod 256, 8)), '0'); byte(std_logic_vector(to_unsigned((1000 + n) / 256, 8)), '0');
+                    end loop;
+                    byte(x"01", '1'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0');
                 elsif w(7 downto 0) = x"08" and MODE = 1 then
                     byte(x"02", '1'); byte(x"02", '0'); byte(x"00", '0'); byte(x"88", '0');                         -- DATA, channel 2, header 0x8800 = data mode, 2048 bytes
                     for i in 0 to 2047 loop byte(std_logic_vector(to_unsigned(i mod 256, 8)), '0'); end loop;       -- sector 0: byte i = i mod 256
@@ -83,6 +90,22 @@ begin
         end loop;
     end process;
 
+    -- CD-DA observer: every new non-silent (cdda_l, cdda_r) pair is recorded; the first pairs must be (1, 1000), (2, 1001), ... in order, each times 1023/1024 rounded down
+    -- (cd.vhd's full-volume fade value is 1023 of 1024, as in MiSTer: that makes every small positive sample one lower)
+    audio : process (clk)
+        variable last_l, last_r : signed(15 downto 0) := (others => '0'); variable n : natural := 0;
+    begin
+        if rising_edge(clk) then
+            if (cdda_l /= last_l or cdda_r /= last_r) and (cdda_l /= 0 or cdda_r /= 0) then
+                n := n + 1; audio_pairs <= n;
+                if n <= 200 and (to_integer(cdda_l) /= (n * 1023) / 1024 or to_integer(cdda_r) /= ((999 + n) * 1023) / 1024) then
+                    fails := fails + 1; if fails < 8 then report "FAIL: audio pair " & integer'image(n) & " = " & integer'image(to_integer(cdda_l)) & " / " & integer'image(to_integer(cdda_r)) severity error; end if;
+                end if;
+            end if;
+            last_l := cdda_l; last_r := cdda_r;
+        end if;
+    end process;
+
     -- UART receiver (8N1, bit time = UART_DIV clocks) and the check
     rx : process
         type lines_t is array (0 to 40) of string(1 to 9);
@@ -92,6 +115,7 @@ begin
         type exp_t is array (0 to 31) of string(1 to 9);
         variable exp : exp_t := ("0000:00D0", "0001:00D8", "0002:0000", "0003:00F8", "0004:0000", "0005:00FF", others => "0000:BEEF");
     begin
+        if MODE = 2 then exp(5) := "0005:0000"; end if;
         if MODE = 1 then exp(0) := "0000:00C8"; exp(1) := "0001:FC00"; exp(2) := "0002:00FF"; exp(3) := "0003:0000"; exp(4) := "0004:0000"; exp(5) := "0005:0800"; end if;
         for i in 6 to 31 loop
             exp(i) := "0000:BEEF";
@@ -124,6 +148,12 @@ begin
     control : process begin
         if not rx_done then wait until rx_done for SIM_CYCLES * 23334 ps; end if;
         if not rx_done then report "CD CORE SIM: FAIL (timeout, no complete dump)" severity error; end if;
+        if MODE = 2 then
+            wait for 6 ms;
+            report "CD-DA pairs seen: " & integer'image(audio_pairs);
+            if audio_pairs < 200 then fails := fails + 1; report "FAIL: too few CD-DA samples" severity error; end if;
+            if fails = 0 then report "CD DA SIM: PASS"; else report "CD DA SIM: FAIL"; end if;
+        end if;
         wait for 1 us; done <= true; wait;
     end process;
 end architecture;

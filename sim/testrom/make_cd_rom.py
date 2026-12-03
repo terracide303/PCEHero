@@ -15,6 +15,8 @@ def label(n): labels[n] = len(c)
 def br(opc, n): op(opc, 0); fix.append((len(c) - 1, n))               # relative branch to a label
 def st0(reg): op(0x03, reg)
 def st(reg, val): op(0x03, reg, 0x13, val & 255, 0x23, val >> 8)
+PLAY = "--play" in sys.argv                                             # SAPSP (play audio, opcode $D8, 10 command bytes) instead of TEST UNIT READY; no CD RAM part
+sys.argv = [a for a in sys.argv if a != "--play"]
 READ6 = "--read6" in sys.argv                                           # READ(6) of one sector (LBA 0), the data phase read byte by byte, checksum; no CD RAM part
 sys.argv = [a for a in sys.argv if a != "--read6"]
 RAM_ONLY = "--ram-only" in sys.argv                                     # skip the SCSI part (shorter simulation: used with the real SDRAM client)
@@ -41,10 +43,10 @@ if RAM_ONLY:
     for a in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014): stz(a)
 if not RAM_ONLY:
     lda_i(0x81); sta(0x1801); stz(0x1800)                                   # select
-    op(0xA2, 0x06)                                                          # LDX #6
+    op(0xA2, 0x0A if PLAY else 0x06)                                        # LDX #6 (10 for the play command)
     label("cmd")
     wait_bus(0xD8, 0xD0, 0)                                                 # command phase: BSY, REQ, C/D, not I/O, not MSG
-    if READ6: op(0xBD, 0xF0, 0xE1); sta(0x1801)                             # command byte from the table at $E1F0 (X = 6 is byte 0): READ(6) = 08 00 00 00 01 00
+    if READ6 or PLAY: op(0xBD, 0xF0, 0xE1); sta(0x1801)                             # command byte from the table at $E1F0 (X = 6 is byte 0): READ(6) = 08 00 00 00 01 00
     else: stz(0x1801)                                                       # command byte 0 (TEST UNIT READY is all zeros)
     ack()
     op(0xCA); br(0xD0, "cmd")                                               # DEX, BNE
@@ -64,7 +66,7 @@ if not RAM_ONLY:
     lda(0x1801); sta(0x2014); ack()                                         # message byte
     label("free"); lda(0x1800); and_i(0x80); br(0xD0, "free")               # bus free
 # 2. CD RAM
-if not READ6:
+if not (READ6 or PLAY):
     op(0xA9, 0x80, 0x53, 0x04)                                              # TAM #4: MPR2 = page $80 (CD RAM) at $4000
     op(0xA2, 0x00)
     label("fill"); op(0x8A, 0x9D, 0x00, 0x40, 0xE8, 0xE0, 0xFF); br(0xD0, "fill")      # TXA, STA $4000,X, INX, CPX #$FF, BNE
@@ -80,6 +82,7 @@ if READ6:                                                               # words:
         if hi: lda(hi); sta(0x0003)
         else: stz(0x0003)
 else:
+  if PLAY: stz(0x2020)
   for src in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2020):
     lda(src); sta(0x0002); stz(0x0003)
 op(0xA2, 26)                                                            # 26 more words
@@ -91,9 +94,10 @@ for pos, n in fix:
     c[pos] = d & 255
 rom[0:len(c)] = bytes(c)
 if READ6: rom[0x1F0:0x1F7] = bytes([0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x08])   # command table, indexed by X = 6 - byte number, at $E1F0 + X
+if PLAY: rom[0x1F0:0x1FB] = bytes(10) + bytes([0xD8])                                                  # command table: byte 0 = $D8 (X = 10), the rest 0
 rom[0x200:0x201] = bytes([0x40])                                        # RTI at $E200
 rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xE200, 0xE200, 0xE200, 0xE200, 0xE000)
 out = sys.argv[1] if len(sys.argv) > 1 else "pcehero-cdtest.pce"
-assert len(c) < (0x1F0 if READ6 else 0x200), len(c)
+assert len(c) < (0x1F0 if (READ6 or PLAY) else 0x200), len(c)
 open(out, "wb").write(rom)
 print(out, len(rom), "bytes, code", len(c), "bytes")
