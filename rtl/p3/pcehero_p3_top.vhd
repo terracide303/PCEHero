@@ -28,7 +28,7 @@ entity pcehero_p3_top is
     port (
         clk50   : in  std_logic;
         s2      : in  std_logic;        -- reset button, low = pressed
-        led     : out std_logic_vector(4 downto 0);     -- active low on the carrier (per MSXHero's notes; unchecked)
+        led     : out std_logic_vector(4 downto 0);     -- active high (as MiniMig and snescore on the Icepi Zero XL)
         uart_tx : out std_logic;
         gpdi_dp : out std_logic_vector(2 downto 0);     -- HDMI: data B, G, R
         gpdi_dn : out std_logic_vector(2 downto 0);
@@ -292,6 +292,6 @@ begin
         end if;
     end process;
     led_n(4) <= hb(25) xor anchor;
-    led <= not led_n;
+    led <= led_n;                                     -- active high on the Icepi Zero XL (snescore XL leaves LED_N undefined)
 
 end architecture;

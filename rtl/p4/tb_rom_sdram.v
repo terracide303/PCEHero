@@ -17,7 +17,8 @@ module tb_rom_sdram #(parameter NREAD = 40000);
         .sd_data(sd_dq), .sd_addr(sd_a), .sd_dqm(sd_dqm), .sd_ba(sd_ba), .sd_cs(sd_cs), .sd_we(sd_we), .sd_ras(sd_ras), .sd_cas(sd_cas),
         .clk(clk), .reset_n(reset_n), .ready(ready), .sync(sync), .refresh(refresh), .din(din), .dout(dout), .addr(addr), .ds(ds), .cs(cs), .we(we),
         .p2_din(16'h0), .p2_dout(), .p2_addr(22'h0), .p2_ds(2'b00), .p2_cs(1'b0), .p2_we(1'b0), .p2_ack());
-    sdram_model #(.BANK_BITS(0), .INIT_FILE("testpic_words.hex")) sdram (.clk(clk), .cke(1'b1), .cs_n(sd_cs), .ras_n(sd_ras), .cas_n(sd_cas),
+    wire sdclk = ~clk;   // the SDRAM clock pin is the controller clock inverted (as MiniMig and snescore do on the Icepi Zero XL)
+    sdram_model #(.BANK_BITS(0), .INIT_FILE("testpic_words.hex")) sdram (.clk(sdclk), .cke(1'b1), .cs_n(sd_cs), .ras_n(sd_ras), .cas_n(sd_cas),
         .we_n(sd_we), .ba(sd_ba), .addr(sd_a), .dqm(sd_dqm), .dq(sd_dq));
 
     reg [7:0] rom [0:8191]; initial $readmemh("testpic_bytes.hex", rom);

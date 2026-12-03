@@ -1,6 +1,5 @@
 ## PCEHero SDRAM memtest on the Icepi Zero 45F. SDRAM pins copied from MSXHero's fpga/icepi.lpf (NanoMig port).
-## !! O_sdram_addr[11] and [12] have NO pin here: MSXHero's file does not list them. Take them from the board schematic before any hardware run;
-## !! until then nextpnr places them anywhere, which is fine for timing numbers and wrong for a real run.
+## O_sdram_addr[11] = B5 and [12] = A4: from MiSTle-Dev/MiniMig fpga/icepi-zero-xl/icepi-zero-xl.lpf and MiSTle-Dev/snescore src/icepi-zero-xl/snestang.lpf (45F boards); both files give the same 39 SDRAM pins.
 SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=62 MASTER_SPI_PORT=DISABLE SLAVE_SPI_PORT=DISABLE SLAVE_PARALLEL_PORT=DISABLE;
 LOCATE COMP "clk50" SITE "M1";
 IOBUF PORT "clk50" PULLMODE=NONE IO_TYPE=LVCMOS33;
@@ -26,6 +25,7 @@ LOCATE COMP "IO_sdram_dq[12]" SITE "C2"; LOCATE COMP "IO_sdram_dq[13]" SITE "C1"
 LOCATE COMP "IO_sdram_dq[14]" SITE "C3"; LOCATE COMP "IO_sdram_dq[15]" SITE "B1";
 LOCATE COMP "led[0]" SITE "E13"; LOCATE COMP "led[1]" SITE "D14"; LOCATE COMP "led[2]" SITE "E12";
 LOCATE COMP "led[3]" SITE "C13"; LOCATE COMP "led[4]" SITE "D13";
+LOCATE COMP "O_sdram_addr[11]" SITE "B5"; LOCATE COMP "O_sdram_addr[12]" SITE "A4";
 LOCATE COMP "uart_tx" SITE "K15";
 IOBUF PORT "uart_tx" IO_TYPE=LVCMOS33 DRIVE=4;
 IOBUF PORT "O_sdram_clk" IO_TYPE=LVCMOS33 PULLMODE=NONE DRIVE=4;

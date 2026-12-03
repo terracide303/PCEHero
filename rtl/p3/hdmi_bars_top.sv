@@ -8,7 +8,7 @@ module hdmi_bars_top (
     output wire [2:0] data_n,
     output wire       clk_p,
     output wire       clk_n,
-    output wire [4:0] led         // active low on the carrier (per MSXHero's notes; not yet checked against the schematic)
+    output wire [4:0] led         // active high (as MiniMig and snescore on the Icepi Zero XL)
 );
     wire clk_135, clk_27, locked;
     pll_hdmi pll (.clkin(clk_50), .clkout0(clk_135), .clkout1(clk_27), .locked(locked));
@@ -35,5 +35,5 @@ module hdmi_bars_top (
     // led[0] on = PLL locked; led[1] blinks with the frame counter so a stuck picture is visible
     reg [5:0] frames = 0;
     always @(posedge clk_27) if (cx == 0 && cy == 0) frames <= frames + 1'b1;
-    assign led = ~{3'b000, frames[5], locked};
+    assign led = {3'b000, frames[5], locked};
 endmodule

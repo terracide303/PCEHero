@@ -1,5 +1,5 @@
 // PCEHero copy of MSXHero's src/lattice/nanomig_sdram.sv (vendored from MiSTle-Dev/NanoMig, src/misc/sdram.sv, GPL-3 or later, Till Harbaum).
-// One change, marked `PCEHero`: STATE_READ one edge later (see below). Original header follows.
+// One change, marked `PCEHero`: the capture state is the parameter READ_DELAY (default = the original). Original header follows.
 // nanomig_sdram.sv - vendored from MiSTle-Dev/NanoMig (src/misc/sdram.sv).
 // Tested 16-bit SDRAM controller on the IcePi Zero. Parametric (DATA_WIDTH=16,
 // RAS_WIDTH=13, CAS_WIDTH=9). Dual-port (main + p2) -> map to MSXnano CPU + VDP.
@@ -40,7 +40,7 @@
 // address map:  BA:--  RAS:21..9 CAS:8..0  no data mux
 
 
-module sdram #(parameter DATA_WIDTH=16, RASCAS_DELAY=1, RAS_WIDTH=13, CAS_WIDTH=9) (
+module sdram #(parameter DATA_WIDTH=16, RASCAS_DELAY=1, RAS_WIDTH=13, CAS_WIDTH=9, READ_DELAY=1) (
 	inout [DATA_WIDTH-1:0] sd_data, // 16/32 bit bidirectional data bus
 	output reg [RAS_WIDTH-1:0] sd_addr, // multiplexed address bus
 	output reg [(DATA_WIDTH/8)-1:0]  sd_dqm, // two/four byte masks
@@ -118,8 +118,9 @@ wire [31:0] p2_addr32 = { {(10+ADDR_BASE){1'b0}}, p2_addr[21:ADDR_BASE]};
 // The state machine runs at 32Mhz synchronous to the sync signal.
 localparam STATE_IDLE      = 4'd0;   // first state in cycle
 localparam STATE_CMD_CONT  = STATE_IDLE + RASCAS_DELAY; // command can be continued
-localparam STATE_READ      = STATE_CMD_CONT + CAS_LATENCY + 4'd2;   // PCEHero: +2 (was +1): at 85.7 MHz with the SDRAM clock in phase, the data of a CL2 read
-                                                                  // is valid only after the third edge following the command, so it is captured one edge later
+localparam STATE_READ      = STATE_CMD_CONT + CAS_LATENCY + READ_DELAY;   // PCEHero: READ_DELAY is a parameter (original: 1). 1 = capture on the third edge after the READ command,
+                                                                  // right for an SDRAM clock that is the controller clock inverted (what MiniMig and snescore do on the Icepi Zero XL);
+                                                                  // 2 = one edge later, for an SDRAM clock in phase with the controller clock.
 localparam STATE_LAST      = 4'd6;  // last state in cycle
    
 // Cycle pattern:

@@ -6,7 +6,7 @@
 // Test, over and over:  write pass, read pass, same address sequence both times.
 //   addresses: 22 walking ones, 22 walking zeros, then 65,536 steps of a 22-bit xorshift over the whole 8 MB the controller addresses
 //   data:      a hash of the address, so a wrong row, column or lane shows as a wrong value
-// Result: LEDs (active low): 0 running, 1 pass seen, 2 fail seen, 3 pass counter bit, 4 heartbeat; and a UART line (115200 8N1) after every pass.
+// Result: LEDs (active high): 0 running, 1 pass seen, 2 fail seen, 3 pass counter bit, 4 heartbeat; and a UART line (115200 8N1) after every pass.
 module sdram_memtest_top (
     input  wire        clk50,
     output wire        O_sdram_clk, O_sdram_cke, O_sdram_cs_n, O_sdram_cas_n, O_sdram_ras_n, O_sdram_wen_n,
@@ -34,13 +34,15 @@ module sdram_memtest_top (
     reg  [1:0]  ds = 2'b00;
     wire [15:0] dout; wire ready;
     wire [2:0] unused_ack;
-    sdram #(.DATA_WIDTH(16), .RASCAS_DELAY(2), .RAS_WIDTH(13), .CAS_WIDTH(9)) ctrl (
+    sdram #(.DATA_WIDTH(16), .RASCAS_DELAY(2), .RAS_WIDTH(13), .CAS_WIDTH(9), .READ_DELAY(1)) ctrl (
         .sd_data(IO_sdram_dq), .sd_addr(O_sdram_addr), .sd_dqm(O_sdram_dqm), .sd_ba(O_sdram_ba), .sd_cs(O_sdram_cs_n),
         .sd_we(O_sdram_wen_n), .sd_ras(O_sdram_ras_n), .sd_cas(O_sdram_cas_n),
         .clk(clk), .reset_n(reset_n), .ready(ready), .sync(sync), .refresh(refresh),
         .din(din), .dout(dout), .addr(addr), .ds(ds), .cs(cs), .we(we),
         .p2_din(16'h0), .p2_dout(), .p2_addr(22'h0), .p2_ds(2'b00), .p2_cs(1'b0), .p2_we(1'b0), .p2_ack());
-    assign O_sdram_clk = clk;          // same phase as the controller clock; its read capture is one cycle later than the earliest (as MSXHero)
+    // SDRAM clock pin = the controller clock inverted (half a cycle later than the controller launches its commands), through a DDR output flip-flop:
+    // exactly what MiSTle-Dev/MiniMig (ddr_sdramclk) and MiSTle-Dev/snescore (ddr_fclk_p) do on the Icepi Zero XL (45F).
+    ODDRX1F ddr_sdramclk (.D0(1'b0), .D1(1'b1), .Q(O_sdram_clk), .SCLK(clk), .RST(1'b0));
     assign O_sdram_cke = 1'b1;
 
     // ---- test sequencer ----
@@ -98,7 +100,7 @@ module sdram_memtest_top (
         end
     end
 
-    assign led = ~{ hb[23], passes[0], failed, passed_once & ~failed, (phase != 2'd0) };
+    assign led = { hb[23], passes[0], failed, passed_once & ~failed, (phase != 2'd0) };
 
     // ---- UART report: "SDRAM PASS pppp err eeeeeeee a aaaaaa g gggg e eeee\r\n" after every pass ----
     reg [31:0] txcount = 0; reg [7:0] ch; reg [6:0] ci = 7'd127; reg [9:0] sh = 10'h3FF; reg [3:0] bit_n = 0; reg [9:0] bd = 0; reg busy = 0;
