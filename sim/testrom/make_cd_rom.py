@@ -6,7 +6,7 @@ It does what the System Card BIOS does at the CD unit's registers ($1800 to $180
   2. map CD RAM (page $80) at $4000, write 255 bytes, read them back and count the matches;
   3. write the results as VRAM words 0 to 5 (the first 32 VRAM writes are what the core's UART logger sends), then pad to 32 writes with $BEEF.
 Expected VRAM words: 0 = $1800 in the command phase ($D0), 1 = in the status phase ($D8), 2 = status byte ($00), 3 = in the message phase ($F8), 4 = message byte ($00), 5 = CD RAM matches ($FF)."""
-import sys, struct
+import sys, struct, os
 BASE = 0xE000
 rom = bytearray([0xFF] * 0x2000)
 c = bytearray(); labels = {}; fix = []
@@ -15,11 +15,13 @@ def label(n): labels[n] = len(c)
 def br(opc, n): op(opc, 0); fix.append((len(c) - 1, n))               # relative branch to a label
 def st0(reg): op(0x03, reg)
 def st(reg, val): op(0x03, reg, 0x13, val & 255, 0x23, val >> 8)
+ADPCM = "--adpcm" in sys.argv                                           # ADPCM: load 64 bytes of $77 into the ADPCM RAM through $180A, set the read address, play until the length runs out; no SCSI, no CD RAM part
+sys.argv = [a for a in sys.argv if a != "--adpcm"]
 PLAY = "--play" in sys.argv                                             # SAPSP (play audio, opcode $D8, 10 command bytes) instead of TEST UNIT READY; no CD RAM part
 sys.argv = [a for a in sys.argv if a != "--play"]
 READ6 = "--read6" in sys.argv                                           # READ(6) of one sector (LBA 0), the data phase read byte by byte, checksum; no CD RAM part
 sys.argv = [a for a in sys.argv if a != "--read6"]
-RAM_ONLY = "--ram-only" in sys.argv                                     # skip the SCSI part (shorter simulation: used with the real SDRAM client)
+RAM_ONLY = "--ram-only" in sys.argv or ADPCM                                     # skip the SCSI part (shorter simulation: used with the real SDRAM client)
 sys.argv = [a for a in sys.argv if a != "--ram-only"]
 def lda_i(v): op(0xA9, v)
 def sta(a): op(0x8D, a & 255, a >> 8)
@@ -41,6 +43,29 @@ st(5, 0x0000); st(0, 0x0000); st0(0x02)                                 # VDC: n
 # 1. the SCSI transaction
 if RAM_ONLY:
     for a in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014): stz(a)
+STAGE = int(os.environ.get("ADPCM_STAGE", "0"))                          # debugging aid: stop the ADPCM program after stage 1..4 and report $180C in word 0
+jabs = []
+def stage_end(k):
+    if STAGE == k: lda(0x180C); sta(0x2010); lda(0x180D); sta(0x2011); lda(0x1803); sta(0x2012); lda(0x180E); sta(0x2013); lda(0x180C); sta(0x2014); op(0x4C, 0, 0); jabs.append((len(c) - 2, "res"))
+if ADPCM:
+    stage_end(5)
+    lda_i(0x80); sta(0x180D); stz(0x180D)                               # control: reset the ADPCM block, then release it
+    stz(0x1808); stz(0x1809)                                            # address offset 0
+    lda_i(0x03); sta(0x180D); stz(0x180D)                               # write address := offset (falling edge of bit 0 with bit 1 set)
+    stage_end(1)
+    op(0xA2, 64)                                                        # LDX #64
+    label("awr"); lda_i(int(os.environ.get("ADPCM_BYTE", "0x77"), 0)); sta(0x180A)                              # one data byte = two nibbles of the largest step up
+    stage_end(2)
+    label("awb"); lda(0x180C); and_i(0x04); br(0xD0, "awb")             # wait while the write is pending
+    op(0xCA); br(0xD0, "awr")                                           # DEX, BNE
+    stage_end(3)
+    lda_i(0x0C); sta(0x180D); stz(0x180D)                               # read address := offset
+    lda_i(0x0A); sta(0x180E)                                            # sample rate divisor
+    lda_i(0x60); sta(0x180D)                                            # play, stop at the end of the data
+    stage_end(4)
+    lda(0x180C); and_i(0x0C); sta(0x2010)                               # status: play bit (0x08) set, write pending (0x04) clear
+    label("apw"); lda(0x180C); and_i(0x08); br(0xD0, "apw")             # wait until the play bit drops
+    lda(0x180C); and_i(0x0D); sta(0x2011)                               # status after the end: end flag (0x01) only
 if not RAM_ONLY:
     lda_i(0x81); sta(0x1801); stz(0x1800)                                   # select
     op(0xA2, 0x0A if PLAY else 0x06)                                        # LDX #6 (10 for the play command)
@@ -66,7 +91,7 @@ if not RAM_ONLY:
     lda(0x1801); sta(0x2014); ack()                                         # message byte
     label("free"); lda(0x1800); and_i(0x80); br(0xD0, "free")               # bus free
 # 2. CD RAM
-if not (READ6 or PLAY):
+if not (READ6 or PLAY or ADPCM):
     op(0xA9, 0x80, 0x53, 0x04)                                              # TAM #4: MPR2 = page $80 (CD RAM) at $4000
     op(0xA2, 0x00)
     label("fill"); op(0x8A, 0x9D, 0x00, 0x40, 0xE8, 0xE0, 0xFF); br(0xD0, "fill")      # TXA, STA $4000,X, INX, CPX #$FF, BNE
@@ -75,6 +100,7 @@ if not (READ6 or PLAY):
     op(0xBD, 0x00, 0x40, 0x8E, 0x30, 0x20, 0xCD, 0x30, 0x20); br(0xD0, "skip")          # LDA $4000,X, STX $2030, CMP $2030, BNE skip
     op(0xEE, 0x20, 0x20)                                                    # INC $2020
     label("skip"); op(0xE8, 0xE0, 0xFF); br(0xD0, "chk")                    # INX, CPX #$FF, BNE
+label("res")
 # 3. results as VRAM words
 if READ6:                                                               # words: $1800 in data phase, byte sum, last byte, status, message, byte count
     for lo, hi in ((0x2015, None), (0x2040, 0x2041), (0x2050, None), (0x2012, None), (0x2014, None), (0x2042, 0x2043)):
@@ -82,12 +108,14 @@ if READ6:                                                               # words:
         if hi: lda(hi); sta(0x0003)
         else: stz(0x0003)
 else:
-  if PLAY: stz(0x2020)
+  if PLAY or ADPCM: stz(0x2020)
   for src in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2020):
     lda(src); sta(0x0002); stz(0x0003)
 op(0xA2, 26)                                                            # 26 more words
 label("pad"); lda_i(0xEF); sta(0x0002); lda_i(0xBE); sta(0x0003); op(0xCA); br(0xD0, "pad")
 label("end"); br(0x80, "end")                                           # BRA *
+for pos, n in jabs:
+    c[pos:pos + 2] = struct.pack("<H", BASE + labels[n])
 for pos, n in fix:
     d = labels[n] - (pos + 1)
     assert -128 <= d <= 127, (n, d)

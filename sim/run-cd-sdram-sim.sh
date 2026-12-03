@@ -1,12 +1,13 @@
 #!/bin/sh
 # The phase 6 core part with the REAL CD RAM client and SDRAM controller + model, in simulation (iverilog on a netlist yosys writes from the VHDL core). From the repo root:
 #   TN=<PCEHeroTN checkout> sh rtl/prep-core.sh WORK       (once; WORK without spaces)
-#   OSS_CAD=<suite> sh sim/run-cd-sdram-sim.sh WORK
+#   OSS_CAD=<suite> sh sim/run-cd-sdram-sim.sh WORK [adpcm]     (adpcm: the ROM loads ADPCM RAM and plays it; the ADPCM output is checked. This is the only run where the block's uninitialised registers (DMA_WRITE_PEND ...) start as 0 like in the FPGA; in GHDL they are 'U' and the program hangs)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE"); W=$1
 export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
 D="$W/cdsdram"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
-python3 -I "$HERE/testrom/make_cd_rom.py" cdram.pce --ram-only >/dev/null
+DEF=""; ROMARG="--ram-only"; if [ "$2" = adpcm ]; then DEF="-DADPCM"; ROMARG="--adpcm"; fi
+python3 -I "$HERE/testrom/make_cd_rom.py" cdram.pce $ROMARG >/dev/null
 xxd -p -c1 cdram.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
 for f in cd SCSI MSM5205; do cp "$W/tn/source/mister/cd/$f.vhd" .; done
@@ -21,5 +22,5 @@ t = open("core_p6.v").read()
 t = re.sub(r"^  reg (?:\[[^\]]+\] )?(?:\\\S+ |[A-Za-z_$][\w$.]*);$", lambda m: m.group(0)[:-1] + " = 0;", t, flags=re.M)
 open("core_p6.v", "w").write(t)
 PY
-iverilog -B "$OSS_CAD/lib/ivl" -g2012 -o tb.vvp "$HERE/tb_cd_sdram.v" core_p6.v "$REPO/rtl/p6/pce_ram_sdram.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
-vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:"
+iverilog -B "$OSS_CAD/lib/ivl" -g2012 $DEF -o tb.vvp "$HERE/tb_cd_sdram.v" core_p6.v "$REPO/rtl/p6/pce_ram_sdram.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
+vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:|ADPCM"

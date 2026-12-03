@@ -3,6 +3,11 @@
 // unit bench (rtl/p6/tb_ram_sdram.v, a CPU model) cannot: the real CPU's wait line (ROM_RDY and the RAM client's ready), the strobes of the real core and the real ready/CPU-enable timing.
 // A model of the MCU on the CD link sends the ENABLE message (CD_EN on) first.
 `timescale 1ps/1ps
+`ifdef ADPCM
+`define TMO 30000000000   // 30 ms: loading and playing the ADPCM data takes about 10 ms
+`else
+`define TMO 3000000000
+`endif
 module tb_cd_sdram;
     reg clk = 0; always #5833 clk = ~clk;                       // 85.714 MHz
     reg half = 0; always @(posedge clk) half <= ~half;
@@ -53,7 +58,17 @@ module tb_cd_sdram;
     function [7:0] hexd(input integer n); hexd = n < 10 ? 48 + n : 55 + n; endfunction
     initial begin
         exp[0] = "0000:0000"; exp[1] = "0001:0000"; exp[2] = "0002:0000"; exp[3] = "0003:0000"; exp[4] = "0004:0000"; exp[5] = "0005:00FF";
+`ifdef ADPCM
+        exp[0] = "0000:0008"; exp[1] = "0001:0001"; exp[5] = "0005:0000";     // ADPCM program (make_cd_rom.py --adpcm): play bit after the start, end flag after the end
+`endif
         for (i = 6; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
+    end
+    // ADPCM observer (used with -DADPCM): changes of the ADPCM output and its largest absolute value
+    integer adp_moves = 0, adp_max = 0; reg signed [15:0] adp_last = 0;
+    always @(posedge clk_sys) begin
+        if (adpcm_o !== adp_last) adp_moves = adp_moves + 1;
+        if ((adpcm_o < 0 ? -adpcm_o : adpcm_o) > adp_max) adp_max = (adpcm_o < 0 ? -adpcm_o : adpcm_o);
+        adp_last = adpcm_o;
     end
     always begin
         @(negedge uart_tx);
@@ -67,7 +82,13 @@ module tb_cd_sdram;
             done = 1;
             for (i = 0; i < 32; i = i + 1) if (lines[i] !== exp[i]) begin errs = errs + 1; if (errs < 6) $display("FAIL: line %0d = %0s want %0s", i, lines[i], exp[i]); end
             $display("lines: %0s %0s %0s %0s %0s %0s %0s", lines[0], lines[1], lines[2], lines[3], lines[4], lines[5], lines[6]);
+`ifdef ADPCM
+            $display("ADPCM output: %0d changes, largest value %0d", adp_moves, adp_max);
+            if (adp_moves < 50 || adp_max < 20000) begin errs = errs + 1; $display("FAIL: ADPCM output too small (data $77 must climb to about 32000; $00 data gives about 4000)"); end
+            $display("CD ADPCM NETLIST SIM: %0s", errs == 0 ? "PASS" : "FAIL");
+`else
             $display("CD SDRAM CORE SIM: %0s", errs == 0 ? "PASS" : "FAIL");
+`endif
             $finish;
         end
     end
@@ -77,5 +98,5 @@ module tb_cd_sdram;
 `ifdef TRACE
     always @(posedge clk_sys) if (core.core.cpu_ce && ($time > 300000000)) $display("%0t a=%h wr_n=%b rd_n=%b busy_n=%b xr_rdy=%b", $time, core.core.cpu_a, core.core.cpu_wr_n, core.core.cpu_rd_n, core.core.vdc0_busy_n, xr_rdy);
 `endif
-    initial begin #3000000000; $display("state: ramc.st %0d xr_ce %b xr_rd %b xr_wr %b xr_rdy %b a=%h cpu_a %h busy_n %b cpu_ce %b reset_s %b", ramc.st, xr_ce, xr_rd, xr_wr, xr_rdy, xr_a, core.core.cpu_a, core.core.vdc0_busy_n, core.core.cpu_ce, core.reset_s); $display("CD SDRAM CORE SIM: FAIL (timeout, lines %0d; ready %b hold %b cd_en %b; xr write clocks %0d read clocks %0d rom reads %0d stall clocks %0d; logged VRAM writes %0d seen_wr %b full %b reset_s %b)", nl, ready, hold, cd_en_mcu, n_xw, n_xr, n_rom, n_stall, core.logcnt, core.seen_wr, core.full, core.reset_s); $finish; end
+    initial begin #`TMO; $display("state: ramc.st %0d xr_ce %b xr_rd %b xr_wr %b xr_rdy %b a=%h cpu_a %h busy_n %b cpu_ce %b reset_s %b", ramc.st, xr_ce, xr_rd, xr_wr, xr_rdy, xr_a, core.core.cpu_a, core.core.vdc0_busy_n, core.core.cpu_ce, core.reset_s); $display("CD SDRAM CORE SIM: FAIL (timeout, lines %0d; ready %b hold %b cd_en %b; xr write clocks %0d read clocks %0d rom reads %0d stall clocks %0d; logged VRAM writes %0d seen_wr %b full %b reset_s %b)", nl, ready, hold, cd_en_mcu, n_xw, n_xr, n_rom, n_stall, core.logcnt, core.seen_wr, core.full, core.reset_s); $finish; end
 endmodule
