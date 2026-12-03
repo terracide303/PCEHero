@@ -23,6 +23,7 @@ architecture sim of tb_cd_scsi is
     signal in_strobe, in_start, cd_int, reset : std_logic := '0'; signal in_data, out_data : std_logic_vector(7 downto 0) := (others => '0');
     shared variable fails : natural := 0;
     signal done_cpu : boolean := false;
+    signal audio_pairs : natural := 0;
     signal cpu_busy : std_logic := '0';
 begin
     clk <= not clk after 11667 ps;                                  -- 42.857 MHz
@@ -36,7 +37,20 @@ begin
     link : entity work.cd_spi port map (clk, reset, in_strobe, in_start, in_data, out_data, cd_int, cd_comm, cd_comm_send, cd_dout, cd_dout_send, cd_data_end, cd_reset, '0', '0',
                                         cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_data, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm);
 
-    process (clk) begin if rising_edge(clk) and cd_comm_send = '1' then report "cd_comm = " & to_hstring(cd_comm); end if; end process;
+        -- audio observer: every new (cd_sl, cd_sr) pair that is not silence is recorded
+    process (clk)
+        variable last_l, last_r : signed(15 downto 0) := (others => '0'); variable n : natural := 0; variable bad : natural := 0;
+    begin
+        if rising_edge(clk) then
+            if (cd_sl /= last_l or cd_sr /= last_r) then
+                if cd_sl /= 0 or cd_sr /= 0 then
+                    n := n + 1; audio_pairs <= n;
+                    if n <= 4 then report "audio pair " & integer'image(n) & ": L " & integer'image(to_integer(cd_sl)) & " R " & integer'image(to_integer(cd_sr)); end if;
+                end if;
+                last_l := cd_sl; last_r := cd_sr;
+            end if;
+        end if;
+    end process;
 
     -- CPU clock enable: every 6 clocks, as HUC6280.vhd does at high speed
     process (clk)
@@ -117,6 +131,31 @@ begin
         end loop;
         finish_status(x"00");
         report "GET DIR INFO done";
+        -- READ(6), LBA 0, 2 sectors: two data-in phases of 2048 bytes, a "next sector" request in between (the MCU sends sector 2 only then), status at the end
+        cpu_write(1, x"81"); cpu_write(0, x"00");
+        for i in 0 to 5 loop
+            wait_bus(x"D8", x"D0", "REQ in command phase (READ6)");
+            if i = 0 then cpu_write(1, x"08"); elsif i = 4 then cpu_write(1, x"02"); else cpu_write(1, x"00"); end if;
+            cpu_write(2, x"80"); wait_bus(x"40", x"00", "REQ low"); cpu_write(2, x"00");
+        end loop;
+        for sec in 0 to 1 loop
+            wait_bus(x"F8", x"C8", "data-in phase (sector " & integer'image(sec) & ")");
+            for i in 0 to 2047 loop
+                wait_bus(x"40", x"40", "REQ in data phase");
+                cpu_read(1, r);
+                if r /= std_logic_vector(to_unsigned((sec * 7 + i) mod 256, 8)) then
+                    fails := fails + 1; if fails < 6 then report "FAIL: sector " & integer'image(sec) & " byte " & integer'image(i) & " = " & integer'image(to_integer(unsigned(r))) severity error; end if;
+                end if;
+                cpu_write(2, x"80"); wait_bus(x"40", x"00", "REQ low (data)"); cpu_write(2, x"00");
+            end loop;
+        end loop;
+        finish_status(x"00");
+        report "READ6 done";
+        -- SAPSP (play audio): the MCU sends one audio sector (2352 bytes on channel 3) and status; the sample pairs must come out at CD_SL / CD_SR in order
+        send_cmd(x"D8", 10, x"00");
+        finish_status(x"00");
+        report "SAPSP done";
+        wait for 12 ms;                                                                      -- 1176 sample pairs at 44.1 kHz = 26.7 ms: let some of them play
         done_cpu <= true; wait;
     end process;
 
@@ -141,6 +180,12 @@ begin
             byte(x"01", '1'); byte(st, '0'); byte(msg, '0'); byte(x"00", '0'); byte(x"00", '0');
         end procedure;
         variable seen : natural := 0;
+        variable sectors_left, sec_no : natural := 0;
+        procedure send_sector(n : natural) is
+        begin
+            byte(x"02", '1'); byte(x"02", '0'); byte(x"00", '0'); byte(x"88", '0');                 -- DATA, channel 2, header word 0x8800 = data mode, 2048 bytes
+            for i in 0 to 2047 loop byte(std_logic_vector(to_unsigned((n * 7 + i) mod 256, 8)), '0'); end loop;
+        end procedure;
     begin
         wait until rst_n = '1';
         loop
@@ -155,8 +200,24 @@ begin
                         byte(x"02", '1'); byte(x"02", '0'); byte(x"04", '0'); byte(x"80", '0');
                         byte(x"01", '0'); byte(x"02", '0'); byte(x"00", '0'); byte(x"00", '0');
                         send_status(x"00", x"00");
+                    when x"D8" =>                                                           -- SAPSP: one audio sector, sample pair n = (n + 1, 1000 + n) as 16-bit signed, then status good
+                        byte(x"02", '1'); byte(x"03", '0'); byte(x"30", '0'); byte(x"09", '0');             -- DATA, channel 3, header word 0x0930 = 2352 bytes, not data mode
+                        for n in 0 to 587 loop
+                            byte(std_logic_vector(to_unsigned((n + 1) mod 256, 8)), '0'); byte(std_logic_vector(to_unsigned((n + 1) / 256, 8)), '0');
+                            byte(std_logic_vector(to_unsigned((1000 + n) mod 256, 8)), '0'); byte(std_logic_vector(to_unsigned((1000 + n) / 256, 8)), '0');
+                        end loop;
+                        send_status(x"00", x"00");
+                    when x"08" =>                                                           -- READ(6): sector 0 now, the next ones when the CD block asks (type 2)
+                        sectors_left := to_integer(unsigned(w(39 downto 32))); sec_no := 0;
+                        send_sector(sec_no); sec_no := sec_no + 1; sectors_left := sectors_left - 1;
                     when others => report "FAIL: unexpected command" severity error; fails := fails + 1;
                 end case;
+            elsif w(103 downto 96) = x"02" then                                              -- type 2: the data phase is over, the block wants the next sector
+                if sectors_left > 0 then
+                    send_sector(sec_no); sec_no := sec_no + 1; sectors_left := sectors_left - 1;
+                else
+                    send_status(x"00", x"00");
+                end if;
             end if;
             wait for 100 ns;
         end loop;
@@ -166,8 +227,10 @@ begin
     begin
         wait until done_cpu;
         wait for 20 us;
+        report "audio sample pairs seen: " & integer'image(audio_pairs);
+        if audio_pairs < 100 then fails := fails + 1; report "FAIL: too few audio samples" severity error; end if;
         if fails /= 0 then report "CD SCSI PATH: FAIL"; else report "CD SCSI PATH: PASS"; end if;
         std.env.stop; wait;
     end process;
-    watchdog : process begin wait for 60 ms; report "CD SCSI PATH: FAIL (timeout)" severity error; std.env.stop; wait; end process;
+    watchdog : process begin wait for 400 ms; report "CD SCSI PATH: FAIL (timeout)" severity error; std.env.stop; wait; end process;
 end architecture;
