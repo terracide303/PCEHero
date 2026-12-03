@@ -37,6 +37,7 @@ entity pcehero_p6_core is
         uart_tx  : out std_logic;
         px_rgb   : out std_logic_vector(23 downto 0);   -- the scaler's picture, 720 x 480 raster at clk_pix
         px_de, px_hs, px_vs : out std_logic;
+        px_row, px_last : out std_logic;                -- from the scaler: picture line, last picture line
         joy_out  : out std_logic_vector(1 downto 0);    -- to joypad.v
         joy_in   : in  std_logic_vector(3 downto 0);
         rom_rd   : out std_logic;                       -- ROM interface to the SDRAM adapter
@@ -136,7 +137,7 @@ begin
 
     u_scaler : entity work.pce_scaler
         port map (clk_sys => clk, ce => v_ce, r => v_r, g => v_g, b => v_b, vs => v_vs, hbl => v_hbl, vbl => v_vbl, dcc => v_dcc,
-                  clk_pixel => clk_pix, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs);
+                  clk_pixel => clk_pix, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs, act_row => px_row, last_row => px_last);
 
 
     -- Reset: held until the PLL is locked and the counter has run out; the button restarts it.

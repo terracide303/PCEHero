@@ -34,12 +34,14 @@ entity pcehero_p5_core is
         uart_tx  : out std_logic;
         px_rgb   : out std_logic_vector(23 downto 0);   -- the scaler's picture, 720 x 480 raster at clk_pix
         px_de, px_hs, px_vs : out std_logic;
+        px_row, px_last : out std_logic;                -- from the scaler: picture line, last picture line
         joy_out  : out std_logic_vector(1 downto 0);    -- to joypad.v
         joy_in   : in  std_logic_vector(3 downto 0);
         rom_rd   : out std_logic;                       -- ROM interface to the SDRAM adapter
         rom_a    : out std_logic_vector(21 downto 0);
         rom_do   : in  std_logic_vector(7 downto 0);
         rom_rdy  : in  std_logic;
+        psg_l, psg_r : out signed(15 downto 0);         -- sound: the PSG
         rom_sz   : in  std_logic_vector(7 downto 0)     -- image size in 64 KB units: 2 = 128 KB, 4 = 256 KB, 6 = 384 KB, 8 = 512 KB, 12 = 768 KB, 40 = 2.5 MB; the core maps the HuCard by it
     );
 end entity;
@@ -116,7 +118,7 @@ begin
 
     u_scaler : entity work.pce_scaler
         port map (clk_sys => clk, ce => v_ce, r => v_r, g => v_g, b => v_b, vs => v_vs, hbl => v_hbl, vbl => v_vbl, dcc => v_dcc,
-                  clk_pixel => clk_pix, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs);
+                  clk_pixel => clk_pix, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs, act_row => px_row, last_row => px_last);
 
 
     -- Reset: held until the PLL is locked and the counter has run out; the button restarts it.
@@ -269,6 +271,7 @@ begin
         end if;
     end process;
     led_n(4) <= hb(25) xor anchor;
+    psg_l <= psg_sl; psg_r <= psg_sr;
     led <= led_n;                                     -- active high on the Icepi Zero XL (snescore XL leaves LED_N undefined)
 
 end architecture;

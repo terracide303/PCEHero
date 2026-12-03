@@ -2,7 +2,7 @@
 // CD_EN from the MCU (cd_spi command 4; switched off again whenever a HuCard / System Card image streams in). Derived from pcehero_p5_top.v, whose header follows.
 // pcehero_p5_top.v: phase 5 top for the IcePi Zero 45F: the game comes from the SD card, picked in the on-screen menu of the FPGA Companion (the board's MCU).
 //   MCU --SPI--> pce_companion (SYS, HID, OSD, SDC targets; SD card engine) --bytes--> rom_sdram_wrap (stream loader, SDRAM, ROM adapter) --> core (VHDL)
-//   core video --> pce_scaler (in the VHDL part) --> pce_osd_mix (menu overlay) --> dvi_tx --> HDMI; MCU gamepad bits --> pce_pads --> joypad --> core
+//   core video --> pce_scaler (in the VHDL part) --> pce_osd_mix (menu overlay) --> hdmi_audio_tx --> HDMI (video and sound); MCU gamepad bits --> pce_pads --> joypad --> core
 // New glue, written after MiSTle-Dev/snescore's snestang_top.v; the pins are those of its icepi-zero-xl pin file.
 module pcehero_p6_top (
     input  wire        clk50,
@@ -85,14 +85,19 @@ module pcehero_p6_top (
     joypad #(.MULTITAP(1)) joypad (.clk(clk_sys), .joy_out_sel(joy_out[0]), .joy_out_clr(joy_out[1]), .p1(p1), .p2(p2), .p1_turbo(t1), .p2_turbo(t2), .turbo_en(1'b0), .joy_in(joy_in));
 
     // ---- core, picture ----
-    wire [23:0] px_rgb, mx_rgb; wire px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs;
+    wire [23:0] px_rgb, mx_rgb; wire px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs, px_row, px_last;
     pcehero_p6_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(locked), .hold(hold), .led(led), .uart_tx(uart_tx),
-                          .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs), .joy_out(joy_out), .joy_in(joy_in),
+                          .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs), .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(joy_in),
                           .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]),
                           .cd_en(cd_on), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
                           .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
                           .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
     pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
-    dvi_tx tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(mx_rgb), .de(mx_de), .hsync(mx_hs), .vsync(mx_vs), .data_p(gpdi_dp), .clk_p(gpdi_clkp));
+    // ---- sound: PSG + CD-DA + ADPCM mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)
+    wire [15:0] au_l, au_r; wire au_tick, au_clk;
+    pce_audio_mix mix (.clk_sys(clk_sys), .psg_l(psg_l), .psg_r(psg_r), .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm(adpcm_o),
+                       .clk_pixel(clk_pix), .tick(au_tick), .audio_l(au_l), .audio_r(au_r));
+    hdmi_audio_tx tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(mx_rgb), .de(mx_de), .hsync(mx_hs), .vsync(mx_vs), .row_act(px_row), .last_row(px_last),
+                      .audio_l(au_l), .audio_r(au_r), .clk_audio_o(au_clk), .audio_tick(au_tick), .data_p(gpdi_dp), .clk_p(gpdi_clkp));
 endmodule

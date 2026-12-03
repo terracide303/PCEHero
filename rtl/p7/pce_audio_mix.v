@@ -9,8 +9,9 @@ module pce_audio_mix #(
     input  wire signed [15:0] psg_l, psg_r, cdda_l, cdda_r, adpcm,
     input  wire               clk_pixel,
     input  wire               tick,
-    output reg  [15:0]        audio_l = 16'd0, audio_r = 16'd0
+    output reg  [15:0]        audio_l, audio_r
 );
+    initial begin audio_l = 16'd0; audio_r = 16'd0; end
     function signed [15:0] sat(input signed [18:0] v);
         sat = (v > 19'sd32767) ? 16'sd32767 : (v < -19'sd32768) ? -16'sd32768 : v[15:0];
     endfunction

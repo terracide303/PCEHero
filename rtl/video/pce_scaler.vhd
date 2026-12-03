@@ -42,7 +42,9 @@ entity pce_scaler is
         rgb       : out std_logic_vector(23 downto 0);
         de        : out std_logic;
         hsync     : out std_logic;                      -- 480p: low during the pulse
-        vsync     : out std_logic
+        vsync     : out std_logic;
+        act_row   : out std_logic;                      -- this output line carries picture (the HDMI transmitter's preamble and guard band depend on it); not pipelined, valid across the line
+        last_row  : out std_logic                       -- the last such line
     );
 end entity;
 
@@ -147,6 +149,8 @@ begin
             if dot >= ndot then over_d <= '1'; else over_d <= '0'; end if;
 
             de <= de_d; hsync <= hs_d; vsync <= vs_dly;
+            if oy >= V_ACT_START and oy < V_ACT_START + V_ACT_H then act_row <= '1'; else act_row <= '0'; end if;
+            if oy = V_ACT_START + V_ACT_H - 1 then last_row <= '1'; else last_row <= '0'; end if;
             if de_d = '1' and blank_d = '0' and over_d = '0' then
                 rgb <= q(8 downto 6) & q(8 downto 6) & q(8 downto 7) &
                        q(5 downto 3) & q(5 downto 3) & q(5 downto 4) &

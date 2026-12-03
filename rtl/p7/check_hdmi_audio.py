@@ -111,7 +111,7 @@ for y, t, h, sv in pkts:
         b = [(sv[0] >> (8 * k)) & 0xFF for k in range(7)]
         cts = (b[1] << 16) | (b[2] << 8) | b[3]; n = (b[4] << 16) | (b[5] << 8) | b[6]
         if n != 6144 or not (28000 <= cts <= 29200): fail("clock regeneration: N %d CTS %d" % (n, cts))
-print("samples per second:", round(len(L) / ((rows[-1][1] * 910 + rows[-1][0] + 525 * 910 * (len(rows) // (525 * 910))) * 0 + (len(rows) * 35e-9)), 0))
+print("samples per second:", round(len(L) / (len(rows) * 35e-9)) if rows else 0)
 # sample rate: samples per frame (525 lines x 910 clocks at 28.571 MHz = 16.72 ms) -> 48 kHz gives about 803 per frame
 print("failure categories:", cats)
 print("HDMI AUDIO CHECK:", "PASS" if bad == 0 else "FAIL (%d)" % bad)
