@@ -1,5 +1,5 @@
 // pcecd_link.cpp: the layer below MiSTer's CD drive on the RP2350 (FPGA-Companion firmware, FreeRTOS): files through FatFs, the HPS bus to the FPGA through SPI target 5 (rtl/cd/cd_spi.vhd).
-// NOT COMPILED OR RUN HERE (no Pico SDK on the development Mac): written against the FPGA-Companion sources (src/mcu_hw.h, FatFs `ff.h`, FreeRTOS) and checked only
+// Built into the FPGA-Companion firmware for the RP2350 (PICO2) with Pico SDK 2.2.0 + TinyUSB 0.20.0, 2026-12-03; never run on a board. Written against the FPGA-Companion sources (src/mcu_hw.h, FatFs `ff.h`, FreeRTOS) and
 // for syntax where possible. Before it is trusted it needs the board.
 //
 // SPI messages of target 5 (see rtl/cd/cd_spi.vhd):
@@ -9,7 +9,7 @@ extern "C" {
 #include <ff.h>
 #include <FreeRTOS.h>
 #include <task.h>
-#include "mcu_hw.h"
+#include "../mcu_hw.h"          // FPGA-Companion src/mcu_hw.h (this folder is copied to src/pcecd)
 }
 #include <stdlib.h>
 #include <string.h>

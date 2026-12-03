@@ -19,7 +19,7 @@ diff -ruN a/src/main.c b/src/main.c
      // On setups not using core configs, just release FPGA from reset
 diff -ruN a/src/rp2040/CMakeLists.txt b/src/rp2040/CMakeLists.txt
 --- a/src/rp2040/CMakeLists.txt	2026-12-03 13:30:05
-+++ b/src/rp2040/CMakeLists.txt	2026-12-03 13:30:18
++++ b/src/rp2040/CMakeLists.txt	2026-12-03 13:43:09
 @@ -76,6 +76,10 @@
  	../hidparser.c
  	../hid.c
@@ -31,7 +31,7 @@ diff -ruN a/src/rp2040/CMakeLists.txt b/src/rp2040/CMakeLists.txt
  	../osd_u8g2.c
  	../menu.c
  	../inifile.c
-@@ -147,6 +151,7 @@
+@@ -147,10 +151,14 @@
  target_include_directories(${PROJECT} PRIVATE
        ${CMAKE_CURRENT_LIST_DIR}
        ${CMAKE_CURRENT_LIST_DIR}/../fatfs/source
@@ -39,6 +39,13 @@ diff -ruN a/src/rp2040/CMakeLists.txt b/src/rp2040/CMakeLists.txt
        ${CMAKE_CURRENT_LIST_DIR}/../u8g2/csrc
        ${CMAKE_CURRENT_LIST_DIR}/../tusb_xinput
        ${CMAKE_CURRENT_LIST_DIR}/../tusb_asix
+ )
++
++# PCEHero: the CD drive keeps its table of contents for at most 40 tracks (the RAM is tight, see firmware/pcecd/NOTICE.md)
++target_compile_definitions(${PROJECT} PRIVATE PCECD_MAX_TRACKS=40)
+ 
+ string(APPEND CMAKE_C_FLAGS " -Os -fdata-sections -ffunction-sections -Wno-error=incompatible-pointer-types" )
+ 
 diff -ruN a/src/sdc.c b/src/sdc.c
 --- a/src/sdc.c	2026-12-03 13:30:05
 +++ b/src/sdc.c	2026-12-03 13:30:05
