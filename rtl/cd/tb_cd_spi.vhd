@@ -94,6 +94,7 @@ begin
         byte(x"04", '1'); byte(x"01", '0'); wait for 40 ns; check(cd_en = '1', "cd_en on after ENABLE 1");
         reset <= '1'; wait for 100 ns; reset <= '0'; wait for 50 ns; check(cd_en = '1', "cd_en kept across a reset");
         byte(x"04", '1'); byte(x"00", '0'); wait for 40 ns; check(cd_en = '0', "cd_en off after ENABLE 0");
+        reset <= '1'; wait for 50 ns; byte(x"04", '1'); byte(x"01", '0'); wait for 40 ns; check(cd_en = '1', "ENABLE is accepted while the core is in reset"); reset <= '0'; wait for 50 ns; check(cd_en = '1', "cd_en still on after the reset ends");
         if bad = 0 then report "CD_SPI: PASS"; else report "CD_SPI: FAIL " & integer'image(bad); end if;
         std.env.stop; wait;
     end process;

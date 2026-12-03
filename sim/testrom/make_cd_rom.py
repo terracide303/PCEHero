@@ -15,6 +15,8 @@ def label(n): labels[n] = len(c)
 def br(opc, n): op(opc, 0); fix.append((len(c) - 1, n))               # relative branch to a label
 def st0(reg): op(0x03, reg)
 def st(reg, val): op(0x03, reg, 0x13, val & 255, 0x23, val >> 8)
+RAM_ONLY = "--ram-only" in sys.argv                                     # skip the SCSI part (shorter simulation: used with the real SDRAM client)
+sys.argv = [a for a in sys.argv if a != "--ram-only"]
 def lda_i(v): op(0xA9, v)
 def sta(a): op(0x8D, a & 255, a >> 8)
 def lda(a): op(0xAD, a & 255, a >> 8)
@@ -33,18 +35,21 @@ op(0xA9, 0xF8, 0x53, 0x02)                                              # MPR1 =
 op(0xA2, 0xFF, 0x9A)                                                    # LDX #$FF, TXS
 st(5, 0x0000); st(0, 0x0000); st0(0x02)                                 # VDC: no display, MAWR = 0, register VWR selected
 # 1. the SCSI transaction
-lda_i(0x81); sta(0x1801); stz(0x1800)                                   # select
-op(0xA2, 0x06)                                                          # LDX #6
-label("cmd")
-wait_bus(0xD8, 0xD0, 0)                                                 # command phase: BSY, REQ, C/D, not I/O, not MSG
-stz(0x1801)                                                             # command byte 0 (TEST UNIT READY is all zeros)
-ack()
-op(0xCA); br(0xD0, "cmd")                                               # DEX, BNE
-wait_bus(0xF8, 0xD8, 1)                                                 # status phase
-lda(0x1801); sta(0x2012); ack()                                         # status byte
-wait_bus(0xF8, 0xF8, 3)                                                 # message phase
-lda(0x1801); sta(0x2014); ack()                                         # message byte
-label("free"); lda(0x1800); and_i(0x80); br(0xD0, "free")               # bus free
+if RAM_ONLY:
+    for a in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014): stz(a)
+if not RAM_ONLY:
+    lda_i(0x81); sta(0x1801); stz(0x1800)                                   # select
+    op(0xA2, 0x06)                                                          # LDX #6
+    label("cmd")
+    wait_bus(0xD8, 0xD0, 0)                                                 # command phase: BSY, REQ, C/D, not I/O, not MSG
+    stz(0x1801)                                                             # command byte 0 (TEST UNIT READY is all zeros)
+    ack()
+    op(0xCA); br(0xD0, "cmd")                                               # DEX, BNE
+    wait_bus(0xF8, 0xD8, 1)                                                 # status phase
+    lda(0x1801); sta(0x2012); ack()                                         # status byte
+    wait_bus(0xF8, 0xF8, 3)                                                 # message phase
+    lda(0x1801); sta(0x2014); ack()                                         # message byte
+    label("free"); lda(0x1800); and_i(0x80); br(0xD0, "free")               # bus free
 # 2. CD RAM
 op(0xA9, 0x80, 0x53, 0x04)                                              # TAM #4: MPR2 = page $80 (CD RAM) at $4000
 op(0xA2, 0x00)
