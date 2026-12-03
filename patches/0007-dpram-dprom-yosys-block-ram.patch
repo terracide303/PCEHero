@@ -1,0 +1,52 @@
+--- a/rtl/dpram.vhd
++++ b/rtl/dpram.vhd
+@@ -124,8 +124,6 @@
+     -- This is the cheap direction: trade logic we do not have for block RAM we
+     -- do. If a later build reports block RAM over budget instead, this is the
+     -- first thing to reconsider.
+-    attribute syn_ramstyle : string;
+-    attribute syn_ramstyle of ram : variable is "block_ram";
+ 
+ 
+     signal q0        : std_logic_vector(data_width-1 downto 0) := (others => '0');
+@@ -162,10 +160,12 @@
+                 -- itself never needs to. This shape asks for WRITE_MODE1 =
+                 -- 2'b00, which every primitive supports, and q0 is simply
+                 -- not used on a write cycle.
++                -- PCEHero (yosys): read-before-write, always. The output below already
++                -- substitutes the written data after a write (bypass_a / held_a), so
++                -- q0 on a write cycle is never used; this form maps to ECP5 block RAM.
++                q0 <= ram(to_integer(unsigned(address_a)));
+                 if we_a = '1' then
+                     ram(to_integer(unsigned(address_a))) := data_a;
+-                else
+-                    q0 <= ram(to_integer(unsigned(address_a)));
+                 end if;
+ 
+                 -- Forcing write-first rather than trusting the primitive:
+@@ -190,10 +190,12 @@
+                 -- itself never needs to. This shape asks for WRITE_MODE1 =
+                 -- 2'b00, which every primitive supports, and q1 is simply
+                 -- not used on a write cycle.
++                -- PCEHero (yosys): read-before-write, always. The output below already
++                -- substitutes the written data after a write (bypass_b / held_b), so
++                -- q1 on a write cycle is never used; this form maps to ECP5 block RAM.
++                q1 <= ram(to_integer(unsigned(address_b)));
+                 if we_b = '1' then
+                     ram(to_integer(unsigned(address_b))) := data_b;
+-                else
+-                    q1 <= ram(to_integer(unsigned(address_b)));
+                 end if;
+ 
+                 bypass_b <= we_b;
+--- a/rtl/dprom.vhd
++++ b/rtl/dprom.vhd
+@@ -101,8 +101,6 @@
+     -- first thing to reconsider.
+     -- syn_romstyle, not syn_ramstyle: this is a constant, and the ROM
+     -- attribute is the one that applies to it.
+-    attribute syn_romstyle : string;
+-    attribute syn_romstyle of rom : constant is "block_rom";
+ 
+ 
+ begin
