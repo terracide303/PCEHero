@@ -25,7 +25,7 @@ D="$WORK/$([ $PATCHED = 1 ] && echo patched || echo original)"
 rm -rf "$D"; mkdir -p "$D/tn" "$D/run/sim/frames" "$D/run/roms"
 cp -R "$TN/rtl" "$D/tn/rtl"; mkdir -p "$D/tn/source"; cp -R "$TN/source/mister" "$D/tn/source/mister"
 if [ $PATCHED = 1 ]; then
-  for p in 0002 0003 0004 0005 0006; do for f in "$REPO"/patches/$p-*.patch; do patch -s -p1 -d "$D/tn" < "$f"; done; done
+  for p in 0002 0003 0004 0005 0006 0008; do for f in "$REPO"/patches/$p-*.patch; do patch -s -p1 -d "$D/tn" < "$f"; done; done
   cp "$REPO/patches/sdpram.vhd" "$D/tn/rtl/sdpram.vhd"
 fi
 cp "$HERE/pce_tb_ghdl_llvm.vhd" "$D/pce_tb_ghdl_llvm.vhd"
@@ -33,7 +33,7 @@ cd "$D"       # from here on only relative names: GHDL and the shell split paths
 T=tn; M=$T/source/mister; H=$M/HUC6280
 FILES="$T/rtl/init_pkg.vhd $([ $PATCHED = 1 ] && echo "$T/rtl/sdpram.vhd") $T/rtl/dpram.vhd $T/rtl/dprom.vhd $M/CEGen.vhd $T/rtl/huc6260.vhd $T/rtl/huc6270.vhd $T/rtl/psg.vhd
  $H/HUC6280_PKG.vhd $H/AddSubBCD.vhd $H/HUC6280_ALU.vhd $H/HUC6280_AG.vhd $H/HUC6280_MC.vhd $H/HUC6280_CPU.vhd $H/HUC6280.vhd
- $M/huc6202.vhd $T/rtl/cd_stub_mist.vhd $T/rtl/pce_top_extram.vhd pce_tb_ghdl_llvm.vhd"
+ $M/huc6202.vhd $T/rtl/cd_stub.vhd $T/rtl/pce_top_extram.vhd pce_tb_ghdl_llvm.vhd"
 for f in $FILES; do ghdl -a --std=08 -frelaxed -fsynopsys $f 2>&1 | grep -i "error" || true; done
 ghdl -e --std=08 -frelaxed -fsynopsys -o run/pce_tb pce_tb 2>&1 | grep -i "error" || true
 cp "$ROM" run/roms/rom.pce; cd run

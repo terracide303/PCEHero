@@ -1,0 +1,69 @@
+PCEHero 0008: bind MiSTer's cd.vhd (not the MiST one) in the hybrid core.
+The hybrid core pce_top_extram.vhd instantiates the MiST cd block (generic CDDA_O_WIDTH, external ADPCM RAM ports, one CD_WR strobe,
+CD_FIFO_HALFFULL). The CD drive of this port is MiSTer's (HPS-style link, see docs/CD-DESIGN-NOTES.md), whose cd.vhd has three write
+strobes (data, CD-DA audio, subcode), an internal ADPCM RAM and no half-full flag. The entity keeps its ports (CD_AUDIO_WR and CD_SUBCD_WR
+are added with default '0', so the HuCard tops are unchanged); only the instantiation changes. Needs rtl/cd_stub.vhd (the MiSTer-port stub)
+instead of cd_stub_mist.vhd when WITH_CD = 0.
+---
+--- a/rtl/pce_top_extram.vhd
++++ b/rtl/pce_top_extram.vhd
+@@ -140,7 +140,9 @@
+ 		CD_RESET    : out std_logic;
+ 
+ 		CD_DATA     : in  std_logic_vector(7 downto 0);
+-		CD_WR       : in  std_logic;
++		CD_WR       : in  std_logic;          -- data sector byte strobe (CD_DATA_WR of MiSTer's cd.vhd)
++		CD_AUDIO_WR : in  std_logic := '0';   -- PCEHero: MiSTer's cd.vhd takes three write strobes (data, CD-DA audio, subcode)
++		CD_SUBCD_WR : in  std_logic := '0';
+ 		CD_DATA_END : out std_logic;
+ 		CD_DM       : in  std_logic;
+ 		CD_FIFO_HALFFULL : out std_logic;
+@@ -902,9 +904,6 @@
+ 
+ generate_CD: if (WITH_CD /= 0) generate begin
+ CD : entity work.cd
+-generic map(
+-	CDDA_O_WIDTH => PSG_O_WIDTH
+-)
+ port map(
+ 	CLK 			=> CLK,
+ 	RST_N			=> RESET_N,
+@@ -917,12 +916,6 @@
+ 	EXT_RD_N		=> CPU_RD_N,
+ 	CPU_CE		=> CPU_CE,
+ 
+-	ADRAM_A	=> ADRAM_A,
+-	ADRAM_DI => ADRAM_DI,
+-	ADRAM_DO => ADRAM_DO,
+-	ADRAM_WE => ADRAM_WE,
+-	ADRAM_RD => ADRAM_RD,
+-
+ 	RAM_CS_N		=> CD_RAM_CS_N,
+ 	BRAM_EN		=> CD_BRAM_EN,
+ 	
+@@ -939,12 +932,13 @@
+ 	CD_DOUT_SEND=> CD_DOUT_SEND,
+ 	
+ 	CD_DATA		=> CD_DATA,
+-	CD_WR			=> CD_WR,
++	CD_DATA_WR	=> CD_WR,
++	CD_AUDIO_WR	=> CD_AUDIO_WR,
++	CD_SUBCD_WR	=> CD_SUBCD_WR,
+ 	CD_DATA_END	=> CD_DATA_END,
+ 	
+ 	CD_REGION   => CD_REGION,
+ 	CD_RESET		=> CD_RESET,
+-	CD_FIFO_HALFFULL => CD_FIFO_HALFFULL,
+ 	
+ 	DM				=> CD_DM,
+ 	
+@@ -952,6 +946,9 @@
+ 	CD_SR			=> CDDA_SR,
+ 	AD_S			=> ADPCM_S
+ );
++-- PCEHero: MiSTer's cd.vhd keeps the ADPCM RAM inside and has no FIFO half-full flag (the MCU side does the flow control)
++ADRAM_A <= (others => '0'); ADRAM_DI <= (others => '0'); ADRAM_WE <= '0'; ADRAM_RD <= '0';
++CD_FIFO_HALFFULL <= '0';
+ end generate;
+ 
+ -- Tie-offs for WITH_CD = 0. Not merely unused outputs: CD_SEL_N, CD_RAM_CS_N,
