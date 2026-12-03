@@ -3,7 +3,7 @@
 -- and reports through VRAM writes, which the core's UART logger sends out. PASS only if the 32 lines are what the program must produce.
 library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all; use std.textio.all;
 entity tb_cd_core is
-    generic (ROM_FILE : string := "rom.hex"; SIM_CYCLES : natural := 600000);
+    generic (ROM_FILE : string := "rom.hex"; SIM_CYCLES : natural := 600000; MODE : natural := 0);   -- MODE 1: the ROM does READ(6) of one sector (make_cd_rom.py --read6)
 end entity;
 architecture sim of tb_cd_core is
     signal clk, clk_pix : std_logic := '0';
@@ -70,9 +70,14 @@ begin
                 report "MCU: command " & integer'image(to_integer(unsigned(w(7 downto 0))));
                 if w(7 downto 0) = x"00" then
                     byte(x"01", '1'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0');        -- SET: status good, message good
+                elsif w(7 downto 0) = x"08" and MODE = 1 then
+                    byte(x"02", '1'); byte(x"02", '0'); byte(x"00", '0'); byte(x"88", '0');                         -- DATA, channel 2, header 0x8800 = data mode, 2048 bytes
+                    for i in 0 to 2047 loop byte(std_logic_vector(to_unsigned(i mod 256, 8)), '0'); end loop;       -- sector 0: byte i = i mod 256
                 else
                     report "FAIL: unexpected command" severity error; fails := fails + 1;
                 end if;
+            elsif w(103 downto 96) = x"02" then                                                                     -- the data phase is over: the block wants the next sector, there is none: status good
+                byte(x"01", '1'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0'); byte(x"00", '0');
             end if;
             wait for 100 ns;
         end loop;
@@ -87,6 +92,7 @@ begin
         type exp_t is array (0 to 31) of string(1 to 9);
         variable exp : exp_t := ("0000:00D0", "0001:00D8", "0002:0000", "0003:00F8", "0004:0000", "0005:00FF", others => "0000:BEEF");
     begin
+        if MODE = 1 then exp(0) := "0000:00C8"; exp(1) := "0001:FC00"; exp(2) := "0002:00FF"; exp(3) := "0003:0000"; exp(4) := "0004:0000"; exp(5) := "0005:0800"; end if;
         for i in 6 to 31 loop
             exp(i) := "0000:BEEF";
             exp(i)(3) := hexd(i / 16); exp(i)(4) := hexd(i mod 16);
