@@ -3,7 +3,7 @@
 library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all; use std.textio.all;
 entity dvi_tx is
     port (clk_pixel, clk_x5, reset : in std_logic; rgb : in std_logic_vector(23 downto 0); de, hsync, vsync : in std_logic;
-          data_p, data_n : out std_logic_vector(2 downto 0); clk_p, clk_n : out std_logic);
+          data_p : out std_logic_vector(2 downto 0); clk_p : out std_logic);
 end entity;
 architecture sim of dvi_tx is
     function hex(v : std_logic_vector) return string is
@@ -15,7 +15,7 @@ architecture sim of dvi_tx is
         end loop; return r;
     end function;
 begin
-    data_p <= "000"; data_n <= "111"; clk_p <= '0'; clk_n <= '1';
+    data_p <= "000"; clk_p <= '0';
     process (clk_pixel)
         file fh : text; variable ln : line; variable st : file_open_status;
         variable n : natural := 0; variable opened : boolean := false; variable de_d, vs_d : std_logic := '0'; variable lines : natural := 0;

@@ -4,10 +4,8 @@
 // Same structure as MSXHero's fpga/bringup/hdmi_test_top.sv, but with an exact 27/135 MHz PLL (MSXHero's runs 0.28% low).
 module hdmi_bars_top (
     input  wire       clk_50,
-    output wire [2:0] data_p,     // GPDI data (B, G, R)
-    output wire [2:0] data_n,
+    output wire [2:0] data_p,     // GPDI data (B, G, R), single-ended: LVCMOS33D pads, the N pin follows
     output wire       clk_p,
-    output wire       clk_n,
     output wire [4:0] led         // active high (as MiniMig and snescore on the Icepi Zero XL)
 );
     wire clk_135, clk_27, locked;
@@ -28,9 +26,9 @@ module hdmi_bars_top (
         .frame_width(frame_width), .frame_height(frame_height), .screen_width(screen_width), .screen_height(screen_height),
         .tmds_internal(tmds_internal));
 
-    serializer_ecp5 #(.NUM_CHANNELS(3)) serializer (
+    serializer_ecp5_snes #(.NUM_CHANNELS(3)) serializer (
         .clk_pixel(clk_27), .clk_pixel_x5(clk_135), .reset(reset), .tmds_internal(tmds_internal),
-        .tmds_data_p(data_p), .tmds_data_n(data_n), .tmds_clk_p(clk_p), .tmds_clk_n(clk_n));
+        .tmds(data_p), .tmds_clock(clk_p));
 
     // led[0] on = PLL locked; led[1] blinks with the frame counter so a stuck picture is visible
     reg [5:0] frames = 0;

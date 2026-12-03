@@ -12,12 +12,8 @@ IOBUF PORT "led[2]" IO_TYPE=LVCMOS33 DRIVE=4; IOBUF PORT "led[3]" IO_TYPE=LVCMOS
 IOBUF PORT "led[4]" IO_TYPE=LVCMOS33 DRIVE=4;
 LOCATE COMP "uart_tx" SITE "K15";
 IOBUF PORT "uart_tx" IO_TYPE=LVCMOS33 DRIVE=4;
-## HDMI (GPDI): data_p/n[0]=blue [1]=green [2]=red, clock. Pins copied from MSXHero's fpga/bringup/hdmi_test.lpf; pseudo-differential, LVCMOS33 on both pins.
-LOCATE COMP "gpdi_dp[0]" SITE "R13"; LOCATE COMP "gpdi_dn[0]" SITE "T14";
-LOCATE COMP "gpdi_dp[1]" SITE "R15"; LOCATE COMP "gpdi_dn[1]" SITE "T15";
-LOCATE COMP "gpdi_dp[2]" SITE "P16"; LOCATE COMP "gpdi_dn[2]" SITE "R16";
-LOCATE COMP "gpdi_clkp"  SITE "R12"; LOCATE COMP "gpdi_clkn"  SITE "T13";
-IOBUF PORT "gpdi_dp[0]" IO_TYPE=LVCMOS33 DRIVE=4; IOBUF PORT "gpdi_dn[0]" IO_TYPE=LVCMOS33 DRIVE=4;
-IOBUF PORT "gpdi_dp[1]" IO_TYPE=LVCMOS33 DRIVE=4; IOBUF PORT "gpdi_dn[1]" IO_TYPE=LVCMOS33 DRIVE=4;
-IOBUF PORT "gpdi_dp[2]" IO_TYPE=LVCMOS33 DRIVE=4; IOBUF PORT "gpdi_dn[2]" IO_TYPE=LVCMOS33 DRIVE=4;
-IOBUF PORT "gpdi_clkp"  IO_TYPE=LVCMOS33 DRIVE=4; IOBUF PORT "gpdi_clkn"  IO_TYPE=LVCMOS33 DRIVE=4;
+## HDMI (GPDI): gpdi_dp[0]=blue [1]=green [2]=red, gpdi_clkp = clock. Only the P pins are listed and declared LVCMOS33D, as the working 45F ports do
+## (MiSTle-Dev/MiniMig icepi-zero-xl.lpf lists only the P pins; snescore snestang.lpf lists both with LVCMOS33D, drive 4): the N pin of each pair is T14, T15, R16, T13.
+LOCATE COMP "gpdi_dp[0]" SITE "R13"; LOCATE COMP "gpdi_dp[1]" SITE "R15"; LOCATE COMP "gpdi_dp[2]" SITE "P16"; LOCATE COMP "gpdi_clkp" SITE "R12";
+IOBUF PORT "gpdi_dp[0]" IO_TYPE=LVCMOS33D DRIVE=4; IOBUF PORT "gpdi_dp[1]" IO_TYPE=LVCMOS33D DRIVE=4;
+IOBUF PORT "gpdi_dp[2]" IO_TYPE=LVCMOS33D DRIVE=4; IOBUF PORT "gpdi_clkp"  IO_TYPE=LVCMOS33D DRIVE=4;

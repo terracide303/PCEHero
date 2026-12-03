@@ -30,10 +30,8 @@ entity pcehero_p3_top is
         s2      : in  std_logic;        -- reset button, low = pressed
         led     : out std_logic_vector(4 downto 0);     -- active high (as MiniMig and snescore on the Icepi Zero XL)
         uart_tx : out std_logic;
-        gpdi_dp : out std_logic_vector(2 downto 0);     -- HDMI: data B, G, R
-        gpdi_dn : out std_logic_vector(2 downto 0);
-        gpdi_clkp : out std_logic;
-        gpdi_clkn : out std_logic
+        gpdi_dp : out std_logic_vector(2 downto 0);     -- HDMI: data B, G, R (pads LVCMOS33D: the N pin of each pair follows)
+        gpdi_clkp : out std_logic
     );
 end entity;
 
@@ -44,7 +42,7 @@ architecture rtl of pcehero_p3_top is
     end component;
     component dvi_tx is
         port (clk_pixel, clk_x5, reset : in std_logic; rgb : in std_logic_vector(23 downto 0); de, hsync, vsync : in std_logic;
-              data_p, data_n : out std_logic_vector(2 downto 0); clk_p, clk_n : out std_logic);
+              data_p : out std_logic_vector(2 downto 0); clk_p : out std_logic);
     end component;
 
     signal clk       : std_logic;
@@ -132,7 +130,7 @@ begin
 
     u_tx : dvi_tx
         port map (clk_pixel => clk_pix, clk_x5 => clk_x5, reset => reset_s, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs,
-                  data_p => gpdi_dp, data_n => gpdi_dn, clk_p => gpdi_clkp, clk_n => gpdi_clkn);
+                  data_p => gpdi_dp, clk_p => gpdi_clkp);
 
     -- Reset: held until the PLL is locked and the counter has run out; the button restarts it.
     process (clk, locked, s2)
