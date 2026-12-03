@@ -7,8 +7,9 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$(dirname "$HERE")"); W=$1; US=${2:-125000}
 export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
 RAW=${RAW:-"$REPO/sim/work/patched/run/sim/frames/frame_4.txt"}
-cd "$W"; mkdir -p p3sim; cd p3sim
-python3 -I "$HERE/make_rom_pkg.py" "$REPO/sim/testrom/pcehero-testpic.pce" testpic_rom_pkg.vhd
+ROM=${ROM:-"$REPO/sim/testrom/pcehero-testpic.pce"}; NAME=$(basename "$ROM" .pce)    # another test ROM: ROM=sim/testrom/pcehero-testpic-dot1.pce RAW=<its frame>
+cd "$W"; mkdir -p "p3sim-$NAME"; cd "p3sim-$NAME"
+python3 -I "$HERE/make_rom_pkg.py" "$ROM" testpic_rom_pkg.vhd
 for f in ../$(cat ../core.files | sed 's# # ../#g') testpic_rom_pkg.vhd "$REPO/rtl/video/pce_scaler.vhd" "$HERE/pll_video_sim.vhd" "$HERE/dvi_tx_sim.vhd" "$HERE/pcehero_p3_top.vhd" "$HERE/tb_p3.vhd"; do
     ghdl -a --std=08 -frelaxed -fsynopsys "$f" 2>&1 | grep -i " error" || true
 done

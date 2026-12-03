@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""make_pic_rom.py [OUT.pce]: writes PCEHero's own test picture ROM (8 KB, one bank at $E000, no header).
+"""make_pic_rom.py [OUT.pce [DOT]]: DOT = VCE dot clock 0 (5.37 MHz, default), 1 (7.16 MHz) or 2 (10.74 MHz); the picture is the same
+256 dots wide in all three, so modes 1 and 2 show it with a wider border. Writes PCEHero's own test picture ROM (8 KB, one bank at $E000, no header).
 Original code, nothing from a commercial game. It sets a palette, loads 18 background tiles, a 32x32 map
 and 8 sprites, then turns the VDC on and loops. Shows: 16 colour bars, a checker, a gradient tile (all four
 bit planes), and sprites on shared lines (sprite attribute table and line buffers)."""
@@ -54,7 +55,9 @@ op(0xA9, 0xFF, 0x53, 0x01)                                   # LDA #$FF, TAM #1:
 op(0xA9, 0xF8, 0x53, 0x02)                                   # LDA #$F8, TAM #2: MPR1 = RAM at $2000 (the stack lives here)
 op(0xA2, 0xFF, 0x9A)                                         # LDX #$FF, TXS
 st(5, 0x0000)                                                # CR: display off, increment +1 (power-on state is undefined)
-op(0x9C, 0x00, 0x04)                                         # STZ $0400 (VCE control)
+DOT = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+if DOT == 0: op(0x9C, 0x00, 0x04)                            # STZ $0400 (VCE control: 5.37 MHz dot clock)
+else: op(0xA9, DOT, 0x8D, 0x00, 0x04)                        # LDA #DOT, STA $0400 (VCE control: dot clock)
 op(0x9C, 0x02, 0x04, 0x9C, 0x03, 0x04)                       # VCE colour address 0
 tia(PAL, 0x0404, 32)                                         # 16 background colours
 op(0xA9, 0x01, 0x8D, 0x03, 0x04, 0x9C, 0x02, 0x04)           # VCE colour address $100 (sprites)

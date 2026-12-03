@@ -17,6 +17,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE")
 PATCHED=1; CYCLES=4500000; ROM="$HERE/testrom/pcehero-testpic.pce"; WORK="$HERE/work"
 while getopts "oc:r:w:" o; do case $o in
   o) PATCHED=0;; c) CYCLES=$OPTARG;; r) ROM=$OPTARG;; w) WORK=$OPTARG;; *) exit 2;; esac; done
+ROM=$(cd "$(dirname "$ROM")" && pwd)/$(basename "$ROM"); mkdir -p "$WORK"; WORK=$(cd "$WORK" && pwd)      # absolute: the script changes directory
 [ -d "$TN/rtl" ] && [ -d "$TN/source/mister/HUC6280" ] || { echo "set TN to a PCEHeroTN checkout"; exit 2; }
 [ -x "$OSS_CAD/bin/ghdl" ] || { echo "set OSS_CAD to the OSS CAD Suite folder"; exit 2; }
 export GHDL_PREFIX="$OSS_CAD/lib/ghdl" PATH="$OSS_CAD/bin:$PATH"
