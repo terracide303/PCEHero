@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""make_cd_rom.py [OUT.pce]: PCEHero's own CD register test, an 8 KB HuCard-style image (one bank at $E000, no header). Original code, nothing from a commercial program.
+It does what the System Card BIOS does at the CD unit's registers ($1800 to $1802), in this order:
+  1. select the drive ($81 to $1801, then a write to $1800), send a 6-byte TEST UNIT READY command byte by byte with REQ / ACK, wait for the status phase and read the status byte,
+     acknowledge, wait for the message phase and read the message byte, acknowledge, wait for the bus to go free;
+  2. map CD RAM (page $80) at $4000, write 255 bytes, read them back and count the matches;
+  3. write the results as VRAM words 0 to 5 (the first 32 VRAM writes are what the core's UART logger sends), then pad to 32 writes with $BEEF.
+Expected VRAM words: 0 = $1800 in the command phase ($D0), 1 = in the status phase ($D8), 2 = status byte ($00), 3 = in the message phase ($F8), 4 = message byte ($00), 5 = CD RAM matches ($FF)."""
+import sys, struct
+BASE = 0xE000
+rom = bytearray([0xFF] * 0x2000)
+c = bytearray(); labels = {}; fix = []
+def op(*b): c.extend(b)
+def label(n): labels[n] = len(c)
+def br(opc, n): op(opc, 0); fix.append((len(c) - 1, n))               # relative branch to a label
+def st0(reg): op(0x03, reg)
+def st(reg, val): op(0x03, reg, 0x13, val & 255, 0x23, val >> 8)
+def lda_i(v): op(0xA9, v)
+def sta(a): op(0x8D, a & 255, a >> 8)
+def lda(a): op(0xAD, a & 255, a >> 8)
+def stz(a): op(0x9C, a & 255, a >> 8)
+def and_i(v): op(0x29, v)
+def cmp_i(v): op(0xC9, v)
+def wait_bus(mask, value, n):                                           # loop until ($1800 & mask) == value; the raw value of the last read is left at RAM $2010 + n
+    label("w%d" % n); lda(0x1800); sta(0x2010 + n); and_i(mask); cmp_i(value); br(0xD0, "w%d" % n)
+def ack():                                                              # ACK on, wait for REQ to drop, ACK off
+    lda_i(0x80); sta(0x1802)
+    k = len(fix); label("a%d" % k); lda(0x1800); and_i(0x40); br(0xD0, "a%d" % k); stz(0x1802)
+
+op(0x78, 0xD4, 0xD8)                                                    # SEI, CSH, CLD
+op(0xA9, 0xFF, 0x53, 0x01)                                              # MPR0 = I/O page at $0000
+op(0xA9, 0xF8, 0x53, 0x02)                                              # MPR1 = RAM at $2000
+op(0xA2, 0xFF, 0x9A)                                                    # LDX #$FF, TXS
+st(5, 0x0000); st(0, 0x0000); st0(0x02)                                 # VDC: no display, MAWR = 0, register VWR selected
+# 1. the SCSI transaction
+lda_i(0x81); sta(0x1801); stz(0x1800)                                   # select
+op(0xA2, 0x06)                                                          # LDX #6
+label("cmd")
+wait_bus(0xD8, 0xD0, 0)                                                 # command phase: BSY, REQ, C/D, not I/O, not MSG
+stz(0x1801)                                                             # command byte 0 (TEST UNIT READY is all zeros)
+ack()
+op(0xCA); br(0xD0, "cmd")                                               # DEX, BNE
+wait_bus(0xF8, 0xD8, 1)                                                 # status phase
+lda(0x1801); sta(0x2012); ack()                                         # status byte
+wait_bus(0xF8, 0xF8, 3)                                                 # message phase
+lda(0x1801); sta(0x2014); ack()                                         # message byte
+label("free"); lda(0x1800); and_i(0x80); br(0xD0, "free")               # bus free
+# 2. CD RAM
+op(0xA9, 0x80, 0x53, 0x04)                                              # TAM #4: MPR2 = page $80 (CD RAM) at $4000
+op(0xA2, 0x00)
+label("fill"); op(0x8A, 0x9D, 0x00, 0x40, 0xE8, 0xE0, 0xFF); br(0xD0, "fill")      # TXA, STA $4000,X, INX, CPX #$FF, BNE
+stz(0x2020); op(0xA2, 0x00)
+label("chk")
+op(0xBD, 0x00, 0x40, 0x8E, 0x30, 0x20, 0xCD, 0x30, 0x20); br(0xD0, "skip")          # LDA $4000,X, STX $2030, CMP $2030, BNE skip
+op(0xEE, 0x20, 0x20)                                                    # INC $2020
+label("skip"); op(0xE8, 0xE0, 0xFF); br(0xD0, "chk")                    # INX, CPX #$FF, BNE
+# 3. results as VRAM words
+for src in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2020):
+    lda(src); sta(0x0002); stz(0x0003)
+op(0xA2, 26)                                                            # 26 more words
+label("pad"); lda_i(0xEF); sta(0x0002); lda_i(0xBE); sta(0x0003); op(0xCA); br(0xD0, "pad")
+label("end"); br(0x80, "end")                                           # BRA *
+for pos, n in fix:
+    d = labels[n] - (pos + 1)
+    assert -128 <= d <= 127, (n, d)
+    c[pos] = d & 255
+rom[0:len(c)] = bytes(c)
+rom[0x200:0x201] = bytes([0x40])                                        # RTI at $E200
+rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xE200, 0xE200, 0xE200, 0xE200, 0xE000)
+out = sys.argv[1] if len(sys.argv) > 1 else "pcehero-cdtest.pce"
+assert len(c) < 0x200, len(c)
+open(out, "wb").write(rom)
+print(out, len(rom), "bytes, code", len(c), "bytes")
