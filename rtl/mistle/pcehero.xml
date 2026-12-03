@@ -22,7 +22,8 @@
     </action>
   </actions>
   <menu label="PC Engine">
-    <fileselector label="HuCard" ext="pce" index="0" action="hide"/>
+    <fileselector label="HuCard / System Card" ext="pce" index="0" action="hide"/>
+    <fileselector label="CD-ROM (.cue)" ext="cue" index="7" action="reset_hide"/>
     <button label="Reset" action="reset_hide"/>
   </menu>
 </config>

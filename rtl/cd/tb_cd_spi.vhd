@@ -12,6 +12,7 @@ architecture sim of tb_cd_spi is
     signal cd_comm_send, cd_dout_send, cd_dat_req, cd_reset_req, fast_seek, fifo_half : std_logic := '0';
     signal cd_dout : std_logic_vector(79 downto 0) := (others => '0');
     signal cd_stat, cd_msg, cd_data : std_logic_vector(7 downto 0);
+    signal cd_en : std_logic;
     signal cd_stat_get, cd_dout_req, cd_region, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm : std_logic;
     signal errors : natural := 0;
     signal n_data, n_audio, n_sub : natural := 0;
@@ -21,7 +22,7 @@ architecture sim of tb_cd_spi is
 begin
     clk <= not clk after 10 ns;
     dut : entity work.cd_spi port map (clk, reset, in_strobe, in_start, in_data, out_data, cd_int, cd_comm, cd_comm_send, cd_dout, cd_dout_send, cd_dat_req, cd_reset_req, fast_seek, fifo_half,
-                                       cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_data, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm);
+                                       cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_en, cd_data, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm);
     -- observers
     process (clk) begin
         if rising_edge(clk) then
@@ -88,6 +89,11 @@ begin
         wait for 100 ns; check(n_audio = 3 and audio_sum = 6 and cd_dm = '0', "audio channel: " & integer'image(n_audio) & " bytes");
         byte(x"02", '1'); byte(x"04", '0'); byte(x"02", '0'); byte(x"00", '0'); byte(x"07", '0'); byte(x"08", '0'); byte(x"09", '0');   -- one byte too many: must be ignored
         wait for 100 ns; check(n_sub = 2 and n_data = 5, "subcode channel: " & integer'image(n_sub) & " bytes");
+        -- 5. ENABLE: the MCU switches the CD unit on and off; the FPGA's own reset does not change it
+        check(cd_en = '0', "cd_en off at power-up");
+        byte(x"04", '1'); byte(x"01", '0'); wait for 40 ns; check(cd_en = '1', "cd_en on after ENABLE 1");
+        reset <= '1'; wait for 100 ns; reset <= '0'; wait for 50 ns; check(cd_en = '1', "cd_en kept across a reset");
+        byte(x"04", '1'); byte(x"00", '0'); wait for 40 ns; check(cd_en = '0', "cd_en off after ENABLE 0");
         if bad = 0 then report "CD_SPI: PASS"; else report "CD_SPI: FAIL " & integer'image(bad); end if;
         std.env.stop; wait;
     end process;

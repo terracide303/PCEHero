@@ -9,6 +9,7 @@
 --   2  DATA    MCU writes: channel byte (2 data, 3 audio, 4 subcode), header word (length low, then bit 15 = data mode flag and length bits 14:8), then `length` bytes. Each byte goes to the CD block
 --              with the strobe of its channel.
 --   3  STATUS  MCU reads: one dummy byte, then the request counter, then flags (bit 0: the CD block's data FIFO is half full).
+--   4  ENABLE  MCU writes 1 byte: bit 0 = the CD unit is on (CD_EN of the core: a CD is mounted and the System Card is loaded). Kept across the FPGA's own resets; only the MCU changes it.
 -- cd_int stays low-active-free: it is high while the request counter has changed since the MCU last read it with GET or STATUS.
 --
 library ieee;
@@ -39,6 +40,7 @@ entity cd_spi is
         cd_stat_get  : out std_logic;
         cd_dout_req  : out std_logic;
         cd_region    : out std_logic;
+        cd_en        : out std_logic;
         cd_data      : out std_logic_vector(7 downto 0);
         cd_data_wr   : out std_logic;
         cd_audio_wr  : out std_logic;
@@ -62,7 +64,9 @@ architecture rtl of cd_spi is
     signal dm_r      : std_logic := '0';
     signal data_r    : std_logic_vector(7 downto 0) := (others => '0');
     signal out_r     : std_logic_vector(7 downto 0) := (others => '0');
+    signal en_r      : std_logic := '0';
 begin
+    cd_en    <= en_r;
     out_data <= out_r;
     cd_int   <= '1' when req_cnt /= req_seen else '0';
     cd_data  <= data_r;
@@ -115,6 +119,8 @@ begin
                                 cd_stat <= s_stat; cd_msg <= s_msg; cd_region <= s_flags(1);
                                 if s_flags(0) = '1' then cd_dout_req <= '1'; else cd_stat_get <= '1'; end if;
                             end if;
+                        elsif command = x"04" then                           -- ENABLE
+                            if state = 0 then en_r <= in_data(0); end if;
                         elsif command = x"02" then                           -- DATA: channel, header word, bytes
                             if state = 0 then chan <= in_data;
                             elsif state = 1 then len_lo <= in_data;

@@ -14,6 +14,7 @@ architecture sim of tb_cd_scsi is
     signal cpu_ce : std_logic := '0';
     -- cd block <-> cd_spi
     signal cd_stat, cd_msg, cd_data : std_logic_vector(7 downto 0);
+    signal cd_en : std_logic;
     signal cd_stat_get, cd_dout_req, cd_region, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm : std_logic;
     signal cd_comm : std_logic_vector(95 downto 0); signal cd_comm_send : std_logic;
     signal cd_dout : std_logic_vector(79 downto 0); signal cd_dout_send, cd_data_end, cd_reset : std_logic;
@@ -35,7 +36,7 @@ begin
         CD_DATA => cd_data, CD_DATA_WR => cd_data_wr, CD_AUDIO_WR => cd_audio_wr, CD_SUBCD_WR => cd_subcd_wr, CD_DATA_END => cd_data_end, DM => cd_dm,
         CD_SL => cd_sl, CD_SR => cd_sr, AD_S => ad_s);
     link : entity work.cd_spi port map (clk, reset, in_strobe, in_start, in_data, out_data, cd_int, cd_comm, cd_comm_send, cd_dout, cd_dout_send, cd_data_end, cd_reset, '0', '0',
-                                        cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_data, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm);
+                                        cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_en, cd_data, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm);
 
         -- audio observer: every new (cd_sl, cd_sr) pair that is not silence is recorded
     process (clk)

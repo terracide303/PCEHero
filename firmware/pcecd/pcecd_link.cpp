@@ -135,7 +135,20 @@ void pcecd_handle_event(void)                        // irq bit 4 from sys_handl
 	if (cd_task) xTaskNotifyGive(cd_task);
 }
 
+// ENABLE (cd_spi command 4): CD_EN of the core. On when a disc is mounted, off when it is ejected or the mount failed. (The FPGA also switches it off by itself
+// when a HuCard or System Card image starts streaming, so load the System Card first and the .cue after it.)
+static void link_enable(int on)
+{
+	mcu_hw_spi_begin();
+	mcu_hw_spi_tx_u08(SPI_TARGET_CD);
+	mcu_hw_spi_tx_u08(4);
+	mcu_hw_spi_tx_u08(on ? 1 : 0);
+	mcu_hw_spi_end();
+}
+
 int pcecd_mount(const char *cue_path)                // from sdc_image_open() for the CD drive slot
 {
-	return pce_cd_mount(cue_path, link_send_data);
+	int ok = pce_cd_mount(cue_path, link_send_data);
+	link_enable(ok && cue_path && cue_path[0]);
+	return ok;
 }
