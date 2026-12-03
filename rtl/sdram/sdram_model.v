@@ -11,6 +11,7 @@ module sdram_model #(
     parameter DATA_BITS = 16,
     parameter BANK_BITS = 2,    // PCEHero: 0 = only bank 0 is modelled (the controller never uses another), 4M words instead of 16M
     // PCEHero: minimum times in ns, ASSUMED for a W9825G6KH-6 from memory of its datasheet (check them against the datasheet). Violations are counted and printed.
+    parameter INIT_FILE = "",   // PCEHero: $readmemh image loaded at time 0 (one 16-bit word per line, word address = line number)
     parameter real T_RCD = 18.0,  // ACTIVE to READ/WRITE
     parameter real T_RC  = 63.0   // ACTIVE to the next ACTIVE of the same bank
 )(
@@ -51,6 +52,7 @@ module sdram_model #(
     assign dq = pvalid[0] ? pipe[0] : {DATA_BITS{1'bz}};
 
     initial begin
+        if (INIT_FILE != "") $readmemh(INIT_FILE, mem);
         pvalid = 0;
         for (i=0;i<=CAS_LATENCY;i=i+1) pipe[i] = 0;
     end
