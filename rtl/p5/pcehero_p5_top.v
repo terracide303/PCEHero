@@ -39,7 +39,8 @@ module pcehero_p5_top (
         .buttons({~s1_n, ~s0_n}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
         .dout(st_data), .dout_valid(st_valid), .loading(st_loading), .rom_bytes(rom_bytes), .loaded(st_loaded));
 
-    // ROM size: the next power of two, minus one, as the address mask (the ROM is mirrored inside it)
+    // ROM size: ROM_SZ for the core is the size in 64 KB units (what MiSTer does too); the core's own address mangling then makes 384 KB, 768 KB and 2.5 MB HuCards
+    // (ABABCCCC and so on) come out right. The adapter's mask is only the next power of two, minus one: the core never asks beyond the image.
     wire [23:0] sz1 = rom_bytes - 24'd1;
     wire [23:0] sz2 = sz1 | (sz1 >> 1); wire [23:0] sz3 = sz2 | (sz2 >> 2); wire [23:0] sz4 = sz3 | (sz3 >> 4);
     wire [23:0] sz5 = sz4 | (sz4 >> 8); wire [23:0] mask24 = sz5 | (sz5 >> 16);
@@ -69,7 +70,7 @@ module pcehero_p5_top (
     wire [23:0] px_rgb, mx_rgb; wire px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs;
     pcehero_p5_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(locked), .hold(hold), .led(led), .uart_tx(uart_tx),
                           .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs), .joy_out(joy_out), .joy_in(joy_in),
-                          .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy));
+                          .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]));
     pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     dvi_tx tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(mx_rgb), .de(mx_de), .hsync(mx_hs), .vsync(mx_vs), .data_p(gpdi_dp), .clk_p(gpdi_clkp));

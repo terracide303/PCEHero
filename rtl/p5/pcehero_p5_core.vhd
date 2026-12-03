@@ -39,7 +39,8 @@ entity pcehero_p5_core is
         rom_rd   : out std_logic;                       -- ROM interface to the SDRAM adapter
         rom_a    : out std_logic_vector(21 downto 0);
         rom_do   : in  std_logic_vector(7 downto 0);
-        rom_rdy  : in  std_logic
+        rom_rdy  : in  std_logic;
+        rom_sz   : in  std_logic_vector(7 downto 0)     -- image size in 64 KB units: 2 = 128 KB, 4 = 256 KB, 6 = 384 KB, 8 = 512 KB, 12 = 768 KB, 40 = 2.5 MB; the core maps the HuCard by it
     );
 end entity;
 
@@ -137,7 +138,7 @@ begin
         port map (
             RESET => reset_s, COLD_RESET => reset_s, CLK => clk,
             ROM_RD => rom_rd, ROM_RDY => rom_rdy, ROM_A => rom_a, ROM_DO => rom_do,
-            ROM_SZ => x"04", ROM_POP => '1', ROM_CLKEN => rom_clken,
+            ROM_SZ => rom_sz, ROM_POP => '1', ROM_CLKEN => rom_clken,
             BRM_A => brm_a, BRM_DI => brm_di, BRM_DO => x"00", BRM_WE => brm_we,
             VRAM0_A => vram0_a, VRAM0_DO => vram0_do, VRAM0_RD => vram0_rd,
             VRAM0_WE => vram0_we, VRAM0_DI => vram0_di,
