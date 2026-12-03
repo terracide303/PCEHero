@@ -25,17 +25,54 @@ module pce_rom_sdram3 (
     input  wire        sd_ready,
     output reg  [21:0] ld_src_addr,       // word address into the image; ld_src_data must follow one clock later
     input  wire [15:0] ld_src_data,
-    output reg         ld_done
+    output reg         ld_done,
+    // stream loader (sys clock domain): instead of a ROM image in a block RAM, the bytes of the ROM arrive one by one (from the SD card through the MCU).
+    // stream_mode = 1 selects it. st_loading is high from the start of the image to its last byte; ld_done rises when the last word is written.
+    input  wire        stream_mode,
+    input  wire        st_loading,
+    input  wire        st_valid,
+    input  wire [7:0]  st_data,
+    output wire        st_overflow        // a word completed before the previous one was taken (should never happen: the SD card is slower)
 );
     parameter LD_WORDS = 4096;
     // ---------------------------------------------- clk domain
     reg sreq_m = 0, sreq_s = 0, taken_t = 0, done_prev = 0, hold_t = 0; reg [15:0] hold_d = 0;
     wire [20:0] sreq_a_w; wire sreq_t_w;
     initial begin sd_req = 0; sd_addr = 0; sd_we = 0; sd_din = 0; ld_done = 0; ld_src_addr = 0; end
-    reg [2:0] ld_st = 0; reg [21:0] ld_n = 0; reg [4:0] ld_w = 0;
+    // stream side (sys domain): two bytes make a word; a word is handed over with a toggle, the data is held until the next one
+    reg        stw_t = 0; reg [15:0] stw_d = 0; reg st_half = 0; reg [7:0] st_lo = 0; reg ovf = 0; reg st_active = 0; reg st_end_t = 0;
+    reg        stw_m = 0, stw_s = 0, stw_seen = 0, tk_m2 = 0, tk_s2 = 0, ldg_m = 0, ldg_s = 0, ldg_seen = 0;
+    reg        stw_taken_t = 0;
+    assign st_overflow = ovf;
+    always @(posedge clk_sys) begin
+        tk_m2 <= stw_taken_t; tk_s2 <= tk_m2;
+        if (st_loading) st_active <= 1'b1;
+        if (st_valid & st_loading) begin
+            if (!st_half) begin st_lo <= st_data; st_half <= 1'b1; end
+            else begin
+                st_half <= 1'b0;
+                if (stw_t != tk_s2) ovf <= 1'b1;                       // the previous word has not been taken yet
+                stw_d <= {st_data, st_lo}; stw_t <= ~stw_t;
+            end
+        end
+    end
+    reg [2:0] ld_st = 0; reg [21:0] ld_n = 0; reg [4:0] ld_w = 0; reg [3:0] sg_st = 0; reg [21:0] sg_n = 0; reg [5:0] sg_w = 0;
     always @(posedge clk) begin
         sreq_m <= sreq_t_w; sreq_s <= sreq_m;
-        if (!ld_done) begin                                     // the loader owns the controller
+        stw_m <= stw_t; stw_s <= stw_m; ldg_m <= st_loading; ldg_s <= ldg_m;
+        if (ld_done && stream_mode && ldg_s) begin ld_done <= 1'b0; sg_st <= 4'd0; ldg_seen <= 1'b0; sd_we <= 1'b0; end   // a new image starts: load again
+        if (!ld_done && stream_mode) begin                      // stream loader: words from the SD card
+            case (sg_st)
+                4'd0: if (sd_ready) begin sd_we <= 1'b1; sg_n <= 0; sg_st <= 4'd1; end
+                4'd1: begin                                      // wait for a word, or for the end of the image
+                          if (stw_s != stw_seen && sd_req == sd_ack) begin
+                              sd_addr <= sg_n; sd_din <= stw_d; sd_req <= ~sd_req; sg_n <= sg_n + 1'b1; stw_seen <= stw_s; stw_taken_t <= stw_s;
+                          end else if (ldg_seen && !ldg_s && stw_s == stw_seen && sd_req == sd_ack) begin sg_w <= 0; sg_st <= 4'd2; end
+                          if (ldg_s) ldg_seen <= 1'b1;
+                      end
+                4'd2: begin sg_w <= sg_w + 1'b1; if (sg_w == 6'd40) begin ld_done <= 1'b1; sd_we <= 1'b0; end end   // let the last write finish
+            endcase
+        end else if (!ld_done) begin                            // the loader owns the controller
             case (ld_st)
                 3'd0: if (sd_ready) begin ld_src_addr <= 0; ld_n <= 0; sd_we <= 1'b1; ld_st <= 3'd1; end
                 3'd1: ld_st <= 3'd2;                            // the image data of the first word arrives

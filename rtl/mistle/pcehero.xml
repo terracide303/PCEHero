@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PCEHero: OSD menu for the FPGA Companion (sysctrl command 8 sends it, gzipped, from pcehero_menu.hex). Modelled on MiSTle-Dev/snescore's snes.xml. -->
+<config name="PCE" version="0">
+  <actions>
+    <action name="init">
+      <set id="R" value="1"/>  <!-- keep the machine in reset until a game is loaded -->
+    </action>
+    <action name="ready">
+      <set id="R" value="0"/>
+    </action>
+    <action name="reset">
+      <set id="R" value="1"/>
+      <delay ms="10"/>
+      <set id="R" value="0"/>
+    </action>
+    <action name="reset_hide">
+      <link action="reset"/>
+      <hide/>
+    </action>
+    <action name="hide">
+      <hide/>
+    </action>
+  </actions>
+  <menu label="PC Engine">
+    <fileselector label="HuCard" ext="pce" index="0" action="hide"/>
+    <button label="Reset" action="reset_hide"/>
+  </menu>
+</config>

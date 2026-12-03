@@ -12,6 +12,9 @@ module rom_sdram_wrap (
     output wire [21:0] ld_src_addr,         // loader: word address into the ROM image, data must follow one clock later
     input  wire [15:0] ld_src_data,
     output wire        ld_done,
+    input  wire        stream_mode, st_loading, st_valid,
+    input  wire [7:0]  st_data,
+    output wire        st_overflow,
     output wire        O_sdram_clk, O_sdram_cke, O_sdram_cs_n, O_sdram_cas_n, O_sdram_ras_n, O_sdram_wen_n,
     inout  wire [15:0] IO_sdram_dq,
     output wire [12:0] O_sdram_addr,
@@ -20,7 +23,8 @@ module rom_sdram_wrap (
     wire [22:1] sd_addr; wire [15:0] sd_din, sd_dout; wire sd_we, sd_req, sd_ack, sd_done, ready;
     pce_rom_sdram3 #(.LD_WORDS(4096)) adapter (.clk_sys(clk_sys), .rom_rd(rom_rd), .rom_a(rom_a), .mask(mask), .rom_do(rom_do), .rom_rdy(rom_rdy),
         .clk(clk), .sd_addr(sd_addr), .sd_din(sd_din), .sd_we(sd_we), .sd_req(sd_req), .sd_ack(sd_ack), .sd_dout(sd_dout), .sd_done(sd_done),
-        .sd_ready(ready), .ld_src_addr(ld_src_addr), .ld_src_data(ld_src_data), .ld_done(ld_done));
+        .sd_ready(ready), .ld_src_addr(ld_src_addr), .ld_src_data(ld_src_data), .ld_done(ld_done),
+        .stream_mode(stream_mode), .st_loading(st_loading), .st_valid(st_valid), .st_data(st_data), .st_overflow(st_overflow));
     sdram_snes #(.FREQ(85_714_000)) ctrl (
         .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_DQM(O_sdram_dqm), .SDRAM_BA(O_sdram_ba), .SDRAM_nCS(O_sdram_cs_n),
         .SDRAM_nWE(O_sdram_wen_n), .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n), .SDRAM_CKE(O_sdram_cke),

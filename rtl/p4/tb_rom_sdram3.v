@@ -8,6 +8,13 @@ module tb_rom_sdram3 #(parameter NREAD = 40000);
     reg half = 0; always @(posedge clk) half <= ~half;
     wire clk_sys = half;                                      // 42.857 MHz, phase-locked
     reg reset_n = 0; initial #300000 reset_n = 1;
+`ifdef STREAM
+    localparam STREAM_MODE = 1'b1;
+`else
+    localparam STREAM_MODE = 1'b0;
+`endif
+    // stream loader test: the image comes byte by byte, one byte every STREAM_GAP system clocks (the SD card in 4-bit mode at half the system clock gives one every 4)
+    reg st_loading = 0, st_valid = 0; reg [7:0] st_data = 0; wire st_ovf; integer sb = 0, gapc = 0; localparam STREAM_GAP = 4;
     wire sd_cs, sd_we, sd_ras, sd_cas, sd_cke; wire [12:0] sd_a; wire [1:0] sd_ba, sd_dqm; wire [15:0] sd_dq;
     reg rom_rd = 0; reg [21:0] rom_a = 0; wire [7:0] rom_do; wire rom_rdy;
     wire [22:1] sd_addr; wire sd_req, sd_ack, sd_done, ready, ld_we, ld_done; wire [15:0] sd_dout, sd_din; wire [21:0] ld_src_addr;
@@ -15,7 +22,8 @@ module tb_rom_sdram3 #(parameter NREAD = 40000);
     reg [15:0] ld_src_data; always @(posedge clk) ld_src_data <= img[ld_src_addr[11:0]];
     pce_rom_sdram3 dut (.clk_sys(clk_sys), .rom_rd(rom_rd), .rom_a(rom_a), .mask(22'h1FFF), .rom_do(rom_do), .rom_rdy(rom_rdy),
                         .clk(clk), .sd_addr(sd_addr), .sd_din(sd_din), .sd_we(ld_we), .sd_req(sd_req), .sd_ack(sd_ack), .sd_dout(sd_dout), .sd_done(sd_done),
-                        .sd_ready(ready), .ld_src_addr(ld_src_addr), .ld_src_data(ld_src_data), .ld_done(ld_done));
+                        .sd_ready(ready), .ld_src_addr(ld_src_addr), .ld_src_data(ld_src_data), .ld_done(ld_done),
+                        .stream_mode(STREAM_MODE), .st_loading(st_loading), .st_valid(st_valid), .st_data(st_data), .st_overflow(st_ovf));
     wire unused_o;
     sdram_snes #(.FREQ(85_714_000)) ctrl (
         .SDRAM_DQ(sd_dq), .SDRAM_A(sd_a), .SDRAM_DQM(sd_dqm), .SDRAM_BA(sd_ba), .SDRAM_nCS(sd_cs), .SDRAM_nWE(sd_we), .SDRAM_nRAS(sd_ras), .SDRAM_nCAS(sd_cas), .SDRAM_CKE(sd_cke),
@@ -33,6 +41,13 @@ module tb_rom_sdram3 #(parameter NREAD = 40000);
         .we_n(sd_we), .ba(sd_ba), .addr(sd_a), .dqm(sd_dqm), .dq(sd_dq));
 
     reg [7:0] rom [0:8191]; initial $readmemh("testpic_bytes.hex", rom);
+    always @(posedge clk_sys) begin                                      // the stream driver (only used with -DSTREAM)
+        st_valid <= 1'b0;
+        if (reset_n && ready && STREAM_MODE && sb < 8192) begin
+            st_loading <= 1'b1;
+            if (gapc == STREAM_GAP - 1) begin gapc <= 0; st_valid <= 1'b1; st_data <= rom[sb]; sb <= sb + 1; end else gapc <= gapc + 1;
+        end else if (sb >= 8192 && st_loading && !st_valid) st_loading <= 1'b0;
+    end
     integer fd, rc, n_read = 0, cyc = 0, cnt = 0, stalls = 0, bad = 0, ces = 0, hits_nowait = 0;
     integer t_next, a_next, c_next, t_first, t_prev, g; reg have_next = 0; reg [7:0] exp_b; reg active = 0;
     initial begin
@@ -60,7 +75,7 @@ module tb_rom_sdram3 #(parameter NREAD = 40000);
         end else cnt <= cnt + 1;
         if (!have_next && !active && ces > 10) begin
             $display("reads %0d  mismatches %0d  clock enables %0d  stall clocks %0d  (ideal enables %0d, effective CPU speed %0d%%)", n_read, bad, ces, stalls, ces, (ces * 100) / (ces + stalls / 6));
-            if (bad == 0 && n_read > 1000) $display("ROM SDRAM3: PASS"); else $display("ROM SDRAM3: FAIL"); $display("model timing violations: %0d", sdram.violations);
+            if (bad == 0 && n_read > 1000) $display("ROM SDRAM3: PASS"); else $display("ROM SDRAM3: FAIL"); $display("model timing violations: %0d  stream overflows: %b", sdram.violations, st_ovf);
             $finish;
         end
     end
