@@ -93,11 +93,17 @@ begin
     -- CD-DA observer: every new non-silent (cdda_l, cdda_r) pair is recorded; the first pairs must be (1, 1000), (2, 1001), ... in order, each times 1023/1024 rounded down
     -- (cd.vhd's full-volume fade value is 1023 of 1024, as in MiSTer: that makes every small positive sample one lower)
     audio : process (clk)
-        variable last_l, last_r : signed(15 downto 0) := (others => '0'); variable n : natural := 0;
+        variable last_l, last_r : signed(15 downto 0) := (others => '0'); variable n : natural := 0; variable t1, spacing : time := 0 ns;
     begin
         if rising_edge(clk) then
             if (cdda_l /= last_l or cdda_r /= last_r) and (cdda_l /= 0 or cdda_r /= 0) then
                 n := n + 1; audio_pairs <= n;
+                if n = 1 then t1 := now; end if;
+                if n = 200 then      -- average spacing of the pairs = the CD-DA sample period: 22.676 us at 44.1 kHz (patches/0011), 22.727 us at 44.0 kHz (MiSTer's constants at our clock)
+                    spacing := (now - t1) / 199;
+                    report "CD-DA sample period " & time'image(spacing);
+                    if spacing < 22600 ns or spacing > 22700 ns then fails := fails + 1; report "FAIL: CD-DA sample period is not 44.1 kHz" severity error; end if;
+                end if;
                 if n <= 200 and (to_integer(cdda_l) /= (n * 1023) / 1024 or to_integer(cdda_r) /= ((999 + n) * 1023) / 1024) then
                     fails := fails + 1; if fails < 8 then report "FAIL: audio pair " & integer'image(n) & " = " & integer'image(to_integer(cdda_l)) & " / " & integer'image(to_integer(cdda_r)) severity error; end if;
                 end if;

@@ -23,4 +23,4 @@ for f in $(cat "$W/core.files" | sed "s# src/core/cd_stub.vhd# CDFILES#" | sed "
 done
 for f in pce_scaler.vhd pcehero_p6_core.vhd tb_cd_core.vhd; do ghdl -a --std=08 -frelaxed -fsynopsys $f 2>&1 | grep -i " error" || true; done
 ghdl -e --std=08 -frelaxed -fsynopsys tb_cd_core 2>&1 | grep -i " error" || true
-./tb_cd_core -gMODE=$MODE -gSIM_CYCLES=$SIMC --ieee-asserts=disable --max-stack-alloc=4096 2>&1 | grep -E "MCU|lines:|pairs|PASS|FAIL" | head -20
+./tb_cd_core -gMODE=$MODE -gSIM_CYCLES=$SIMC --ieee-asserts=disable --max-stack-alloc=4096 2>&1 | grep -E "MCU|lines:|pairs|period|PASS|FAIL" | head -20

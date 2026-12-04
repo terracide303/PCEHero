@@ -1,4 +1,4 @@
-PCEHero 0011 (PROPOSED, not applied by prep-core.sh: it only reads patches/00[01][0-9]-*.patch in patches/, this one lives in patches/proposed/).
+PCEHero 0011 (applied by prep-core.sh from 2026-12-04, owner's decision; proposed first in patches/proposed/).
 The CD block's two clock-enable generators assume MiSTer's 42.954545 MHz clock (IN_CLK is the clock in units of 100 Hz for CDDA, in Hz for ADPCM).
 PCEHero's clk_sys is 42.857143 MHz (50 MHz x 6/7, the closest the ECP5 PLL gets), so the CD-DA sample clock runs at 44,000 Hz instead of 44,100 Hz (-0.23 percent).
 The MCU delivers CD-DA at the true 44.1 kHz and the block has no flow control (a full CDDA_FIFO drops samples), so the 4096-sample FIFO fills after about 41 s

@@ -2,7 +2,7 @@
 # Lay out PCEHeroTN's core sources, patched for the open flow, in a work folder (the core is not in this repo, only the patches).
 #   TN=/path/to/PCEHeroTN sh rtl/prep-core.sh WORKDIR
 # Writes WORKDIR/src/*.vhd, WORKDIR/src/core/*.vhd and WORKDIR/core.files (the file list, in analysis order). WORKDIR must have
-# no spaces in its path (yosys' ghdl command splits on them). Applies patches 0001 to 0010 and adds patches/sdpram.vhd.
+# no spaces in its path (yosys' ghdl command splits on them). Applies patches 0001 to 0011 and adds patches/sdpram.vhd.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE"); W=$1
 [ -d "$TN/rtl" ] && [ -n "$W" ] || { echo "usage: TN=<PCEHeroTN checkout> sh rtl/prep-core.sh WORKDIR"; exit 2; }
