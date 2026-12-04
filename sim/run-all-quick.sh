@@ -41,6 +41,7 @@ run "button filter: debounce and stuck button"      pass env OSS_CAD="$SPACE_FRE
 run "button filter: held at power-on"               pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-small-rtl-sim.sh boot
 run "button filter, guard too long (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-small-rtl-sim.sh buttonctl
 run "HDMI transmitter equals hdl-util on the standard raster" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-hdmi-tx-compare.sh
+run "HDMI transmitter equals hdl-util at 910 on the board raster" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-hdmi-tx-compare2.sh
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD

@@ -12,7 +12,8 @@ module hdmi_audio_tx #(
     parameter longint PIXEL_HZ = 28571428,
     parameter int AUDIO_RATE   = 48000,
     parameter int VIDEO_ID_CODE = 2,         // only for the AVI info frame (720x480p)
-    parameter int PKT_CAP      = 18          // most packets per line (the spec formula allows 4 at FRAME_W 910; the standard 858 line carries 3)
+    parameter int PKT_CAP      = 18,         // most packets per line (the spec formula allows 4 at FRAME_W 910; the standard 858 line carries 3)
+    parameter bit WITH_SER     = 1'b1        // 0 = no serializer inside, data_p/clk_p stay low; the TMDS words are on tmds_o (to share one serializer with another source)
 ) (
     input  wire        clk_pixel,
     input  wire        clk_x5,
@@ -24,7 +25,8 @@ module hdmi_audio_tx #(
     output wire        clk_audio_o,
     output reg         audio_tick,       // high for one clk_pixel, the clock after each edge of clk_audio: change audio_l / audio_r only then (pce_audio_mix.v does)
     output wire [2:0]  data_p,
-    output wire        clk_p
+    output wire        clk_p,
+    output wire [29:0] tmds_o                // the three 10-bit TMDS words, channel 0 in the low bits (what the serializer takes)
 );
     // ---- 48 kHz audio clock from the pixel clock (as snescore's snes2hdmi: msb of a phase accumulator)
     localparam int ACC_W = $clog2(PIXEL_HZ + AUDIO_RATE);
@@ -85,5 +87,10 @@ module hdmi_audio_tx #(
         tmds_channel #(.CN(i)) tc (.clk_pixel(clk_pixel), .video_data(video_data[i*8+7:i*8]), .data_island_data(data_island_data[i*4+3:i*4]), .control_data(control_data[i*2+1:i*2]),
                                    .mode(mode), .tmds(tmds_internal[i]));
     end endgenerate
-    serializer_ecp5_snes #(.NUM_CHANNELS(3)) ser (.clk_pixel(clk_pixel), .clk_pixel_x5(clk_x5), .reset(reset), .tmds_internal(tmds_internal), .tmds(data_p), .tmds_clock(clk_p));
+    assign tmds_o = {tmds_internal[2], tmds_internal[1], tmds_internal[0]};
+    generate if (WITH_SER) begin: g_ser
+        serializer_ecp5_snes #(.NUM_CHANNELS(3)) ser (.clk_pixel(clk_pixel), .clk_pixel_x5(clk_x5), .reset(reset), .tmds_internal(tmds_internal), .tmds(data_p), .tmds_clock(clk_p));
+    end else begin: g_noser
+        assign data_p = 3'b000; assign clk_p = 1'b0;
+    end endgenerate
 endmodule
