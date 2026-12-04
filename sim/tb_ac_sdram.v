@@ -3,7 +3,9 @@
 // unit bench (rtl/p6/tb_ram_sdram.v, a CPU model) cannot: the real CPU's wait line (ROM_RDY and the RAM client's ready), the strobes of the real core and the real ready/CPU-enable timing.
 // A model of the MCU on the CD link sends the ENABLE message (CD_EN on) first.
 `timescale 1ps/1ps
-`define TMO 40000000000   // 40 ms
+`ifndef TMO
+`define TMO 150000000000   // 150 ms
+`endif
 `ifndef RVW
 `define RVW 4
 `endif
@@ -63,11 +65,11 @@ module tb_ac_sdram;
     function [7:0] hexd(input integer n); hexd = n < 10 ? 48 + n : 55 + n; endfunction
     initial begin
 `ifdef NOAC
-        exp[0] = "0000:0000"; exp[1] = "0001:0001"; exp[2] = "0002:0000"; exp[3] = "0003:00FF"; exp[4] = "0004:00FF"; exp[5] = "0005:0078"; exp[6] = "0006:0000";   // card off: id byte FF, no real matches (the one match in word 1 is X = $5A, where X xor $A5 = $FF = the empty bus), the window page $40 is a ROM mirror (first ROM byte $78), CD RAM still fine
+        exp[0] = "0000:0000"; exp[1] = "0001:0001"; exp[2] = "0002:0000"; exp[3] = "0003:00FF"; exp[4] = "0004:00FF"; exp[5] = "0005:0078"; exp[6] = "0006:0000"; exp[7] = "0007:FFFF"; exp[8] = "0008:FFFF"; exp[9] = "0009:FFFF"; exp[10] = "000A:FFFF"; exp[11] = "000B:0000"; exp[12] = "000C:0000"; exp[13] = "000D:0000";   // card off (shift unit and ports read the empty bus $FF): id byte FF, no real matches (the one match in word 1 is X = $5A, where X xor $A5 = $FF = the empty bus), the window page $40 is a ROM mirror (first ROM byte $78), CD RAM still fine
 `else
-        exp[0] = "0000:00FF"; exp[1] = "0001:00FF"; exp[2] = "0002:0010"; exp[3] = "0003:00FF"; exp[4] = "0004:0051"; exp[5] = "0005:0005"; exp[6] = "0006:00FF";   // make_ac_rom.py
+        exp[0] = "0000:00FF"; exp[1] = "0001:00FF"; exp[2] = "0002:0010"; exp[3] = "0003:00FF"; exp[4] = "0004:0051"; exp[5] = "0005:0005"; exp[6] = "0006:00FF"; exp[7] = "0007:6780"; exp[8] = "0008:2345"; exp[9] = "0009:7802"; exp[10] = "000A:3456"; exp[11] = "000B:0010"; exp[12] = "000C:0010"; exp[13] = "000D:0010";   // make_ac_rom.py
 `endif
-        for (i = 7; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
+        for (i = 14; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
     end
     always begin
         @(negedge uart_tx);
@@ -88,6 +90,9 @@ module tb_ac_sdram;
     integer n_xw = 0, n_xr = 0, n_rom = 0, n_stall = 0; always @(posedge clk_sys) begin if (xr_ce & xr_wr) n_xw = n_xw + 1; if (xr_ce & xr_rd) n_xr = n_xr + 1; if (rom_rd) n_rom = n_rom + 1; if (!xr_rdy) n_stall = n_stall + 1; end
     reg xseen = 0;
     always @(posedge clk_sys) if (!xseen && reset_n && (^core.core.cpu_a === 1'bx || core.core.vdc0_busy_n === 1'bx)) begin xseen = 1; $display("first X at %0t: cpu_a %h busy_n %b  vdc0 busy %b", $time, core.core.cpu_a, core.core.vdc0_busy_n, core.core.vdc0_busy_n); end
+`ifdef PCTRACE
+    always #500000000 $display("%0t cpu_a %h", $time, core.core.cpu_a);        // PCTRACE: where is the CPU every 0.5 ms
+`endif
 `ifdef TRACE
     always @(posedge clk_sys) if (core.core.cpu_ce && ($time > 300000000)) $display("%0t a=%h wr_n=%b rd_n=%b busy_n=%b xr_rdy=%b", $time, core.core.cpu_a, core.core.cpu_wr_n, core.core.cpu_rd_n, core.core.vdc0_busy_n, xr_rdy);
 `endif

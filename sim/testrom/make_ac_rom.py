@@ -3,11 +3,13 @@
 What it does (the Arcade Card is four ports at $1A00-$1AFF; port 0 is used: $1A00 data, $1A02-04 base, $1A05-06 offset, $1A07-08 increment, $1A09 control; $1AFF reads $51; pages $40-$43 are direct windows):
   1. CD RAM (page $80 at $4000): write 255 bytes (X xor $5A);
   2. Arcade Card RAM, 255 bytes at base 0 (value X), 255 bytes at base $1FFF00 (value X xor $A5), 16 bytes at base $100000 (value X xor $3C): through the data port with auto-increment;
-  3. read all back and count matches: low region again after the others were written (no aliasing of address bit 20 or 21), high region, the 1 MB region; read the card's id byte;
+  3. ports 1 to 3 and the shift/rotate unit are checked as well (words 7 to 13);
+  3b. read all back and count matches: low region again after the others were written (no aliasing of address bit 20 or 21), high region, the 1 MB region; read the card's id byte;
      read one byte through the direct window (page $40 at $6000, port 0 at offset 5: the byte at address 5 = 5);
   4. check the CD RAM again (the card RAM and CD RAM must not overlap in the SDRAM);
-  5. results as VRAM words 0..6 (the first 32 VRAM writes go out through the core's UART logger), then BEEF pads.
-Expected words: 0 = low matches $FF, 1 = high matches $FF, 2 = 1 MB region matches $10, 3 = CD RAM matches $FF, 4 = id byte $51, 5 = window byte $05, 6 = low region again $FF.
+  5. results as VRAM words 0..13 (the first 32 VRAM writes go out through the core's UART logger), then BEEF pads.
+Expected words: 0 = low matches $FF, 1 = high matches $FF, 2 = 1 MB region matches $10, 3 = CD RAM matches $FF, 4 = id byte $51, 5 = window byte $05, 6 = low region again $FF,
+7 to 10 = shift unit (latch $12345678 shifted left 4: $6780 $2345; rotated left 4: $7802 $3456), 11 to 13 = ports 1, 2, 3 each read back 16 bytes written through port 0: $10.
 --noac: the same program, for a run in which the MCU does not switch the card on (the card must then be absent: id byte $FF, matches 0 for the card regions)."""
 import sys, struct
 BASE = 0xE000
@@ -41,7 +43,7 @@ op(0xA9, 0xFF, 0x53, 0x01)                                      # MPR0 = I/O pag
 op(0xA9, 0xF8, 0x53, 0x02)                                      # MPR1 = RAM at $2000
 op(0xA2, 0xFF, 0x9A)                                            # LDX #$FF, TXS
 op(0x03, 0x05, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x00, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x02)   # VDC: CR = 0, MAWR = 0, VWR selected
-for a in range(0x2010, 0x2018): stz(a)
+for a in range(0x2010, 0x2020): stz(a)
 op(0xA9, 0x80, 0x53, 0x04)                                      # MPR2 = page $80 (CD RAM) at $4000
 cdfill(0x5A)                                                    # 1. CD RAM
 lda_i(1); sta(0x1A07); stz(0x1A08); lda_i(0x03); sta(0x1A09)     # port 0: increment 1, control: increment the offset after each access, address = base + offset
@@ -56,20 +58,37 @@ lda(0x1AFF); sta(0x2014)                                        #    the card's 
 setbase(0x000000, 5); op(0xA9, 0x40, 0x53, 0x08)                #    window: MPR3 ($6000) = page $40 = port 0; its address is base + offset = 5
 lda(0x6000); sta(0x2015)                                        #    (word 5)
 cdcheck(3, 0x5A)                                                # 4. CD RAM again (word 3)
+def setport(p, base, off, inc, ctl):                            # registers of port p at $1A02+16p ..: base (3), offset (2), increment (2), control
+    r = 0x1A00 + 16 * p
+    for i in range(3): lda_i((base >> (8 * i)) & 255); sta(r + 2 + i)
+    lda_i(off & 255); sta(r + 5); lda_i(off >> 8); sta(r + 6)
+    lda_i(inc & 255); sta(r + 7); lda_i(inc >> 8); sta(r + 8); lda_i(ctl); sta(r + 9)
+setport(1, 0x40, 0, 1, 0x03); check(11, 0x10, 0x40, 0x1A10)    # 5. the other ports read the bytes port 0 wrote (value = address, X < $40): ports 1, 2, 3 (words 11, 12, 13)
+setport(2, 0x20, 0, 1, 0x03); check(12, 0x10, 0x20, 0x1A20)
+setport(3, 0x80, 0, 1, 0x11); check(13, 0x10, 0x80, 0x1A30)     #    port 3: control $11 = the increment goes to the base, the address is the base alone
+for i, v in enumerate((0x78, 0x56, 0x34, 0x12)): lda_i(v); sta(0x1AE0 + i)   # 6. shift unit: latch = $12345678, shift left 4 ($1AE4 = 4), read the latch (words 7, 8), rotate left 4 ($1AE5 = 4), read (words 9, 10)
+lda_i(4); sta(0x1AE4)
+for i in range(4): lda(0x1AE0 + i); sta(0x2021 + i)
+lda_i(4); sta(0x1AE5)
+for i in range(4): lda(0x1AE0 + i); sta(0x2025 + i)
 label("res")
 for src in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2016):
     lda(src); sta(0x0002); stz(0x0003)
-op(0xA2, 25)
+for lo in (0x2021, 0x2023, 0x2025, 0x2027):                     # words 7 to 10: shift and rotate results (two bytes each, low byte first)
+    lda(lo); sta(0x0002); lda(lo + 1); sta(0x0003)
+for src in (0x201B, 0x201C, 0x201D):                            # words 11 to 13: ports 1, 2, 3
+    lda(src); sta(0x0002); stz(0x0003)
+op(0xA2, 32 - 14)
 label("pad"); lda_i(0xEF); sta(0x0002); lda_i(0xBE); sta(0x0003); op(0xCA); br(0xD0, "pad")
 label("end"); br(0x80, "end")
 for pos, nm in fix:
     d = labels[nm] - (pos + 1)
     assert -128 <= d <= 127, (nm, d)
     c[pos] = d & 255
-assert len(c) < 0x1FF0, len(c)
+assert len(c) < 0x1FE0, len(c)
 rom[0:len(c)] = bytes(c)
-rom[0x200:0x201] = bytes([0x40])
-rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xE200, 0xE200, 0xE200, 0xE200, 0xE000)
+rom[0x1FE0:0x1FE1] = bytes([0x40])                              # RTI at $FFE0, the interrupt vectors point to it
+rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xFFE0, 0xFFE0, 0xFFE0, 0xFFE0, 0xE000)
 out = [a for a in sys.argv[1:] if not a.startswith("--")]
 out = out[0] if out else "pcehero-actest.pce"
 open(out, "wb").write(rom)

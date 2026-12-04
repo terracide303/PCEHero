@@ -12,8 +12,9 @@ export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
 D="$W/acsdram"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
 DEF="-DPCEHERO_BSRAM_4MB"
 [ "$2" = noac ] && DEF="$DEF -DNOAC"
-case "$2" in rvw[0-9]) DEF="$DEF -DRVW=${2#rvw}";; esac
-[ "$2" = overlap ] && DEF=""          # controller as it was (BSRAM at 3 MB, inside the RV window): must FAIL
+[ "$2" = trace ] && DEF="$DEF -DPCTRACE -DTMO=20000000000"          # where is the CPU every 0.5 ms (debugging)
+case "$2" in rvw[0-9]) DEF="$DEF -DRVW=${2#rvw} -DTMO=60000000000";; esac          # a hanging control gives up after 60 ms
+[ "$2" = overlap ] && DEF="-DTMO=60000000000"          # controller as it was (BSRAM at 3 MB, inside the RV window): must FAIL
 python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce >/dev/null
 xxd -p -c1 ac.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
@@ -30,4 +31,4 @@ t = re.sub(r"^  reg (?:\[[^\]]+\] )?(?:\\\S+ |[A-Za-z_$][\w$.]*);$", lambda m: m
 open("core_p8.v", "w").write(t)
 PY
 iverilog -B "$OSS_CAD/lib/ivl" -g2012 $DEF -o tb.vvp "$HERE/tb_ac_sdram.v" core_p8.v "$REPO/rtl/p8/pce_ram_sdram2.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
-vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:"
+vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:|cpu_a"
