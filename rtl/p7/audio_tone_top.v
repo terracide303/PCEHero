@@ -1,4 +1,4 @@
-// (2026-12-04, T4) The info frame now says VIC 0 (no CEA format) and the sound alternates every 3.1 s between pce_audio_mix and a direct tone path.
+// (2026-12-04, T7) Default transmitter settings (VIC 2, no packet cap), CEA-like porches from the scaler/select raster; the sound alternates every 3.1 s between pce_audio_mix and a direct tone path.
 // audio_tone_top.v: HDMI sound test for the Icepi Zero 45F, no PC Engine core. Colour bars (pce_video_select with an idle core) and a steady tone through the same
 // audio path as phase 5 (pce_audio_mix -> hdmi_audio_tx): left 1000 Hz, right 750 Hz, square wave, about 1/4 of full scale.
 // Question it answers: does this monitor play the sound of our HDMI stream at all? Tone = path fine and the game/mix is the problem; silence = HDMI audio signalling
@@ -32,7 +32,7 @@ module audio_tone_top (
     wire [15:0] tx_l = sel_p ? dl : au_l, tx_r = sel_p ? dr : au_r;
     pce_audio_mix mix (.clk_sys(clk_sys), .psg_l(tone_l), .psg_r(tone_r), .cdda_l(16'sd0), .cdda_r(16'sd0), .adpcm(16'sd0),
                        .clk_pixel(clk_pix), .tick(au_tick), .audio_l(au_l), .audio_r(au_r));
-    hdmi_audio_tx #(.PKT_CAP(3), .VIDEO_ID_CODE(0)) tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(px_rgb), .de(px_de), .hsync(px_hs), .vsync(px_vs), .row_act(px_row), .last_row(px_last),
+    hdmi_audio_tx tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(px_rgb), .de(px_de), .hsync(px_hs), .vsync(px_vs), .row_act(px_row), .last_row(px_last),
                       .audio_l(tx_l), .audio_r(tx_r), .clk_audio_o(au_clk), .audio_tick(au_tick), .data_p(gpdi_dp), .clk_p(gpdi_clkp));
     assign led = {sl, sel_p, bars_on, sr, locked};
 endmodule
