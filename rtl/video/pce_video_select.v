@@ -3,7 +3,7 @@
 // colour bars so I know if there is no image or the OSD is not working").
 // Why: the scaler's raster is timed by the console. While the core is held in reset (no game loaded) there are no syncs at all, the monitor shows
 // nothing, and the menu overlay (which is mixed in after this) has no raster to sit on.
-// The raster here is the scaler's (OLINE 910, H_ACT_START 95, H_ACT_W 720, V_ACT_START 39, V_ACT_H 480, HS 16..79, VS lines 0..5; syncs active low), so
+// The raster here is the scaler's (OLINE 910, H_ACT_START 95, H_ACT_W 720, V_ACT_START 39, V_ACT_H 480, HS 831..892 (62 wide, CEA-like), VS 6 lines starting at the line whose hsync starts in line 3, edge together with the hsync leading edge; syncs active low), so
 // hdmi_audio_tx and the OSD mixer need no change. The core's picture is taken while its vsync has been seen in the last 2^LOSS_BITS pixel clocks.
 module pce_video_select #(
     parameter LOSS_BITS = 20                    // 2^20 clk_pixel = 36.7 ms at 28.571 MHz = about two frames without a vsync -> bars
@@ -35,8 +35,9 @@ module pce_video_select #(
         4: bar = 24'hFF00FF; 5: bar = 24'hFF0000; 6: bar = 24'h0000FF; default: bar = 24'h000000;
     endcase
     wire f_de = act_x & act_y;
-    wire f_hs = ~((x >= 10'd16) && (x < 10'd80));
-    wire f_vs = ~(y < 10'd6);
+    wire f_hs = ~((x >= 10'd831) && (x < 10'd893));
+    reg [9:0] y_hs = 0; always @(posedge clk_pixel) if (x == 10'd831) y_hs <= y;     // vsync changes with the hsync leading edge
+    wire f_vs = ~((y_hs >= 10'd3) && (y_hs < 10'd9));
     wire f_row = act_y;
     wire f_last = (y == 10'd518);
 

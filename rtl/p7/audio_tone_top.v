@@ -26,7 +26,7 @@ module audio_tone_top (
     wire [15:0] au_l, au_r; wire au_tick, au_clk;
     pce_audio_mix mix (.clk_sys(clk_sys), .psg_l(tone_l), .psg_r(tone_r), .cdda_l(16'sd0), .cdda_r(16'sd0), .adpcm(16'sd0),
                        .clk_pixel(clk_pix), .tick(au_tick), .audio_l(au_l), .audio_r(au_r));
-    hdmi_audio_tx tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(px_rgb), .de(px_de), .hsync(px_hs), .vsync(px_vs), .row_act(px_row), .last_row(px_last),
+    hdmi_audio_tx #(.PKT_CAP(3)) tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(px_rgb), .de(px_de), .hsync(px_hs), .vsync(px_vs), .row_act(px_row), .last_row(px_last),
                       .audio_l(au_l), .audio_r(au_r), .clk_audio_o(au_clk), .audio_tick(au_tick), .data_p(gpdi_dp), .clk_p(gpdi_clkp));
     assign led = {sl, 1'b0, bars_on, sr, locked};
 endmodule

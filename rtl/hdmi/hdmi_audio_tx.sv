@@ -11,7 +11,8 @@ module hdmi_audio_tx #(
     parameter int SCREEN_W     = 720,
     parameter longint PIXEL_HZ = 28571428,
     parameter int AUDIO_RATE   = 48000,
-    parameter int VIDEO_ID_CODE = 2          // only for the AVI info frame (720x480p)
+    parameter int VIDEO_ID_CODE = 2,         // only for the AVI info frame (720x480p)
+    parameter int PKT_CAP      = 18          // most packets per line (the spec formula allows 4 at FRAME_W 910; the standard 858 line carries 3)
 ) (
     input  wire        clk_pixel,
     input  wire        clk_x5,
@@ -46,7 +47,7 @@ module hdmi_audio_tx #(
 
     // ---- guard bands, preambles, data islands (hdl-util hdmi.sv)
     localparam int MAX_PACKETS = ((FRAME_W - SCREEN_W) - 2 - 8 - 12 - 2 - 2 - 8) / 32;
-    localparam int NUM_PACKETS = MAX_PACKETS > 18 ? 18 : MAX_PACKETS;
+    localparam int NUM_PACKETS = MAX_PACKETS > PKT_CAP ? PKT_CAP : MAX_PACKETS;
     reg video_data_period = 0, video_guard = 1, video_preamble = 0;
     wire di_inst = NUM_PACKETS > 0 && cx >= SCREEN_W + 10 && cx < SCREEN_W + 10 + NUM_PACKETS * 32;
     wire packet_enable = di_inst && ((cx + SCREEN_W + 22) & 31) == 0;

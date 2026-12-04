@@ -26,7 +26,7 @@ module tb_video_select;
         repeat (6000) @(posedge clk);
         if (!fallback) begin $display("FAIL: no fallback after the core went silent"); errs = errs + 1; end
         measure(2 * 910 * 525);
-        if (hs_wmax != 64) begin $display("FAIL: hsync width %0d, want 64", hs_wmax); errs = errs + 1; end
+        if (hs_wmax != 62) begin $display("FAIL: hsync width %0d, want 62", hs_wmax); errs = errs + 1; end
         if (de_wmax != 720) begin $display("FAIL: active width %0d, want 720", de_wmax); errs = errs + 1; end
         if (lines_de != 2 * 480) begin $display("FAIL: %0d active lines in two frames, want 960", lines_de); errs = errs + 1; end
         if (nde != 2 * 480 * 720) begin $display("FAIL: %0d active pixels, want %0d", nde, 2 * 480 * 720); errs = errs + 1; end

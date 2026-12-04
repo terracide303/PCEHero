@@ -21,9 +21,9 @@ entity pce_scaler is
         H_ACT_W     : natural := 720;
         V_ACT_START : natural := 39;    -- first active output line, counted from the source frame start (the first shown line of the core is at 48)
         V_ACT_H     : natural := 480;
-        HS_START    : natural := 16;
-        HS_WIDTH    : natural := 64;
-        VS_START    : natural := 0;
+        HS_START    : natural := 831;   -- CEA-like (2026-12-04, HDMI sound): 16 clocks after the active window (95 + 720 + 16), 62 wide, 112 clocks back porch. Was 16 / 64: a 111-clock front porch and a 15-clock back porch
+        HS_WIDTH    : natural := 62;
+        VS_START    : natural := 3;     -- counted in lines at the moment hsync starts; 3 .. 8 = 9 front-porch lines (519 .. 524, 0 .. 2) before it, about 30 back-porch lines after. Was 0 / 6, edge at the line start
         VS_LINES    : natural := 6;
         H_RD_ALIGN  : natural := 8;     -- ox at the first synchronised source line start; must be < H_ACT_START
         NDOT0       : natural := 270;   -- visible dots per line at the 5.37 / 7.16 / 10.74 MHz dot clocks
@@ -64,6 +64,7 @@ architecture rtl of pce_scaler is
     signal wsel_m, wsel_s, wsel_sd : std_logic := '0';
     signal fs_m, fs_s, fs_sd       : std_logic := '0';
     signal ox, oy    : unsigned(9 downto 0) := (others => '0');
+    signal oy_hs     : unsigned(9 downto 0) := (others => '0');   -- the line number as it was when hsync started: vsync changes together with the leading edge of hsync (CEA-861, progressive)
     signal locked    : std_logic := '0';
     signal fs_pend   : std_logic := '0';
     signal ndot      : unsigned(9 downto 0) := (others => '0');
@@ -144,7 +145,8 @@ begin
             if ox >= H_ACT_START + 1 and ox < H_ACT_START + H_ACT_W + 1 and oy >= V_ACT_START and oy < V_ACT_START + V_ACT_H then
                 de_d <= '1'; else de_d <= '0'; end if;
             if ox >= HS_START and ox < HS_START + HS_WIDTH then hs_d <= '0'; else hs_d <= '1'; end if;
-            if oy >= VS_START and oy < VS_START + VS_LINES then vs_dly <= '0'; else vs_dly <= '1'; end if;
+            if ox = HS_START then oy_hs <= oy; end if;
+            if oy_hs >= VS_START and oy_hs < VS_START + VS_LINES then vs_dly <= '0'; else vs_dly <= '1'; end if;
             blank_d <= blank_line;
             if dot >= ndot then over_d <= '1'; else over_d <= '0'; end if;
 
