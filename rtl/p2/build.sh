@@ -9,6 +9,6 @@ export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
 python3 -I p2/make_test_rom.py                      # writes test_rom.bin, test_rom_pkg.vhd, expected_writes.txt (in cwd)
 CORE=$(cat core.files)
 yosys -m ghdl -p "read_verilog p2/pll.v; ghdl --std=08 -frelaxed -fsynopsys $CORE p2/test_rom_pkg.vhd p2/pcehero_p2_top.vhd -e pcehero_p2_top; synth_ecp5 -top pcehero_p2_top -json p2/p2.json; stat" > p2/synth.log
-nextpnr-ecp5 --um5g-45k --package CABGA256 --speed 8 --json p2/p2.json --lpf p2/p2.lpf --seed 1 --textcfg p2/p2.cfg > p2/pnr.log
+nextpnr-ecp5 --45k --package CABGA256 --speed 8 --json p2/p2.json --lpf p2/p2.lpf --seed 1 --textcfg p2/p2.cfg > p2/pnr.log
 # bitstream (keep local, do not publish): ecppack --compress p2/p2.cfg p2/p2.bit
 # simulation: ghdl -a ... $CORE p2/test_rom_pkg.vhd p2/pll_sim.vhd p2/pcehero_p2_top.vhd p2/tb_p2.vhd; ghdl -e tb_p2; ./tb_p2 --ieee-asserts=disable

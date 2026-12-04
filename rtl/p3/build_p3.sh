@@ -11,6 +11,6 @@ python3 -I "$HERE/make_rom_pkg.py" "$REPO/sim/testrom/pcehero-testpic.pce" p3/te
 sv2v -DECP5 hdmi/tmds_channel.sv hdmi/serializer_ecp5_snes.sv hdmi/dvi_tx.sv -w p3/dvi_tx_sv2v.v
 CORE=$(cat core.files)
 yosys -m ghdl -p "read_verilog p3/pll_video.v; read_verilog -sv p3/dvi_tx_sv2v.v; ghdl --std=08 -frelaxed -fsynopsys $CORE p3/testpic_rom_pkg.vhd p3/pce_scaler.vhd p3/pcehero_p3_top.vhd -e pcehero_p3_top; synth_ecp5 -top pcehero_p3_top -json p3/p3.json; stat" > p3/synth.log
-nextpnr-ecp5 --um5g-45k --package CABGA256 --speed 8 --json p3/p3.json --lpf p3/p3.lpf --seed 1 --textcfg p3/p3.cfg > p3/pnr.log 2>&1
+nextpnr-ecp5 --45k --package CABGA256 --speed 8 --json p3/p3.json --lpf p3/p3.lpf --seed 1 --textcfg p3/p3.cfg > p3/pnr.log 2>&1
 ecppack --compress p3/p3.cfg p3/p3.bit
 grep -E "Number of cells|LUT4|DP16KD|Max frequency|ERROR" p3/synth.log p3/pnr.log | tail -14
