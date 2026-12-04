@@ -9,7 +9,7 @@
 --   2  DATA    MCU writes: channel byte (2 data, 3 audio, 4 subcode), header word (length low, then bit 15 = data mode flag and length bits 14:8), then `length` bytes. Each byte goes to the CD block
 --              with the strobe of its channel.
 --   3  STATUS  MCU reads: one dummy byte, then the request counter, then flags (bit 0: the CD block's data FIFO is half full).
---   4  ENABLE  MCU writes 1 byte: bit 0 = the CD unit is on (CD_EN of the core: a CD is mounted and the System Card is loaded). Kept across the FPGA's own resets and also accepted while the FPGA is in reset; only the MCU changes it.
+--   4  ENABLE  MCU writes 1 byte: bit 1 = the Arcade Card is on (AC_EN of the core, phase 8; older firmware sends bit 1 = 0), bit 0 = the CD unit is on (CD_EN of the core: a CD is mounted and the System Card is loaded). Kept across the FPGA's own resets and also accepted while the FPGA is in reset; only the MCU changes it.
 -- cd_int stays low-active-free: it is high while the request counter has changed since the MCU last read it with GET or STATUS.
 --
 library ieee;
@@ -41,6 +41,7 @@ entity cd_spi is
         cd_dout_req  : out std_logic;
         cd_region    : out std_logic;
         cd_en        : out std_logic;
+        ac_en        : out std_logic;                      -- ENABLE bit 1 (optional: leave open when there is no Arcade Card)
         cd_data      : out std_logic_vector(7 downto 0);
         cd_data_wr   : out std_logic;
         cd_audio_wr  : out std_logic;
@@ -65,8 +66,10 @@ architecture rtl of cd_spi is
     signal data_r    : std_logic_vector(7 downto 0) := (others => '0');
     signal out_r     : std_logic_vector(7 downto 0) := (others => '0');
     signal en_r      : std_logic := '0';
+    signal ac_r      : std_logic := '0';
 begin
     cd_en    <= en_r;
+    ac_en    <= ac_r;
     out_data <= out_r;
     cd_int   <= '1' when req_cnt /= req_seen else '0';
     cd_data  <= data_r;
@@ -80,7 +83,7 @@ begin
         if rising_edge(clk) then
             if in_strobe = '1' then
                 if in_start = '1' then en_pending := (in_data = x"04");
-                elsif en_pending then en_r <= in_data(0); en_pending := false;
+                elsif en_pending then en_r <= in_data(0); ac_r <= in_data(1); en_pending := false;
                 end if;
             end if;
         end if;

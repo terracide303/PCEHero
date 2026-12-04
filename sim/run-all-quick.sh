@@ -28,6 +28,10 @@ run "whole core + CD: real RAM client"       pass sh sim/run-cd-sdram-sim.sh "$W
 run "whole core + CD: ADPCM load and play"   pass sh sim/run-cd-sdram-sim.sh "$WORK" adpcm
 run "whole core + CD: sector by DMA into ADPCM RAM, play" pass sh sim/run-cd-sdram-sim.sh "$WORK" adma
 run "same, empty sector (negative control)"  fail sh sim/run-cd-sdram-sim.sh "$WORK" adma0
+run "whole core + Arcade Card: card RAM and CD RAM" pass sh sim/run-ac-sdram-sim.sh "$WORK"
+run "same, card switched off (card absent)"  pass sh sim/run-ac-sdram-sim.sh "$WORK" noac
+run "same, RV read wait too short (negative control)" fail sh sim/run-ac-sdram-sim.sh "$WORK" rvw1
+run "same, CD RAM overlapping card RAM (negative control)" fail sh sim/run-ac-sdram-sim.sh "$WORK" overlap
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD

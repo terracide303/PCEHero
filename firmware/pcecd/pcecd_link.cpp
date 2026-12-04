@@ -137,12 +137,20 @@ void pcecd_handle_event(void)                        // irq bit 4 from sys_handl
 
 // ENABLE (cd_spi command 4): CD_EN of the core. On when a disc is mounted, off when it is ejected or the mount failed. (The FPGA also switches it off by itself
 // when a HuCard or System Card image starts streaming, so load the System Card first and the .cue after it.)
+// Bit 1 of the byte is AC_EN, the Arcade Card (phase 8 FPGA; older bitstreams ignore it). It is off unless pcecd_set_arcade_card(1) was called before the mount,
+// because CD-ROM2 and Super CD games do not need the card and MiSTer's own default for it is not checked here.
+#ifndef PCECD_ARCADE_DEFAULT
+#define PCECD_ARCADE_DEFAULT 0
+#endif
+static int ac_wanted = PCECD_ARCADE_DEFAULT;
+void pcecd_set_arcade_card(int on) { ac_wanted = on ? 1 : 0; }       // for the menu; takes effect at the next mount
+
 static void link_enable(int on)
 {
 	mcu_hw_spi_begin();
 	mcu_hw_spi_tx_u08(SPI_TARGET_CD);
 	mcu_hw_spi_tx_u08(4);
-	mcu_hw_spi_tx_u08(on ? 1 : 0);
+	mcu_hw_spi_tx_u08(on ? (1 | (ac_wanted ? 2 : 0)) : 0);
 	mcu_hw_spi_end();
 }
 

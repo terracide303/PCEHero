@@ -1,0 +1,33 @@
+#!/bin/sh
+# Phase 8: the Arcade Card in the whole core, with the real two-port RAM client (CD RAM on the controller's BSRAM port, card RAM on its RV port) and the SDRAM model.
+# yosys writes a Verilog netlist from the VHDL core (ARCADE_CARD = MiSTer's arcade.sv through sv2v), iverilog runs it. From the repo root:
+#   TN=<PCEHeroTN checkout> sh rtl/prep-core.sh WORK       (once; WORK without spaces)
+#   OSS_CAD=<suite> sh sim/run-ac-sdram-sim.sh WORK [noac|rvwN|overlap]
+#     (none: card on, must PASS; noac: the MCU does not switch the card on, the same program must then see no card: passes with the expectations of that case;
+#      rvw1: the RV read wait is cut to 1 clock: must FAIL, a negative control for the timing of the RV read data;
+#      overlap: the controller without PCEHERO_BSRAM_4MB, CD RAM inside the card RAM's window: must FAIL)
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE"); W=$1
+export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
+D="$W/acsdram"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
+DEF="-DPCEHERO_BSRAM_4MB"
+[ "$2" = noac ] && DEF="$DEF -DNOAC"
+case "$2" in rvw[0-9]) DEF="$DEF -DRVW=${2#rvw}";; esac
+[ "$2" = overlap ] && DEF=""          # controller as it was (BSRAM at 3 MB, inside the RV window): must FAIL
+python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce >/dev/null
+xxd -p -c1 ac.pce > rom.hex
+for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
+for f in cd SCSI MSM5205; do cp "$W/tn/source/mister/cd/$f.vhd" .; done
+cp "$REPO/rtl/video/pce_scaler.vhd" "$REPO/rtl/p8/pcehero_p8_core.vhd" .
+sv2v "$W/tn/source/mister/arcade.sv" -w arcade.v
+CDF="cd_spi.vhd sc_fifo_fwft.vhd dc_fifo_fwft.vhd SCSI_FIFO.vhd CDDA_FIFO.vhd CDSUBC_FIFO.vhd MSM5205.vhd SCSI.vhd cd.vhd"
+LIST=$(cat "$W/core.files" | sed "s# src/core/cd_stub.vhd# CDFILES#" | sed "s#CDFILES#$CDF#" | sed "s#src/#$W/src/#g")
+yosys -q -m ghdl -p "read_verilog -sv arcade.v; ghdl --std=08 -frelaxed -fsynopsys -gUART_DIV=8 -gRST_BITS=4 $LIST pce_scaler.vhd pcehero_p8_core.vhd -e pcehero_p8_core; proc; opt_clean; write_verilog -noattr core_p8.v" 2>&1 | grep -i "error" || true
+python3 -I - <<'PY'
+import re
+t = open("core_p8.v").read()
+t = re.sub(r"^  reg (?:\[[^\]]+\] )?(?:\\\S+ |[A-Za-z_$][\w$.]*);$", lambda m: m.group(0)[:-1] + " = 0;", t, flags=re.M)
+open("core_p8.v", "w").write(t)
+PY
+iverilog -B "$OSS_CAD/lib/ivl" -g2012 $DEF -o tb.vvp "$HERE/tb_ac_sdram.v" core_p8.v "$REPO/rtl/p8/pce_ram_sdram2.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
+vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:"

@@ -1,5 +1,5 @@
 // PCEHero copy of MiSTle-Dev/snescore src/sdram_cl2_3ch.v (GPL-3, nand2mario 2024, m1nl 2026), the SDRAM controller that runs on the Icepi Zero XL (45F) at 85.7 MHz.
-// Unchanged; PCEHero uses its channel 0 (the `rom_*` port) only. Header of the original follows.
+// Unchanged except for one `ifdef` (PCEHERO_BSRAM_4MB, see the BSRAM line below); PCEHero uses its channel 0 (the `rom_*` port, and from phase 8 the `bsram_*` and `rv_*` ports). Header of the original follows.
 // Triple-channel CL2 SDRAM controller for SNES on MiSTle GW5A-25 board
 // nand2mario 2024.2
 // m1nl 2026.9
@@ -310,7 +310,11 @@ always @(*) begin
 `endif
     end else if (bsram_req ^ bsram_req_ack && (!bsram_gsu || !gsu_stall)) begin
         next_port[0] = PORT_BSRAM;
+`ifdef PCEHERO_BSRAM_4MB
+        next_addr[0] = { 2'b01, 3'b100, bsram_addr };   // PCEHero phase 8: BSRAM at 4MB in bank 1, so that the 2 MiB RV window (2MB to 4MB) is free for the Arcade Card RAM
+`else
         next_addr[0] = { 2'b01, 3'b011, bsram_addr };   // BSRAM at physical 3MB in bank 1
+`endif
         next_din[0] = bsram_din;
         next_ds[0] = bsram_ds;
         next_we[0] = bsram_we;
