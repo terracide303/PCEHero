@@ -31,4 +31,4 @@ t = re.sub(r"^  reg (?:\[[^\]]+\] )?(?:\\\S+ |[A-Za-z_$][\w$.]*);$", lambda m: m
 open("core_p8.v", "w").write(t)
 PY
 iverilog -B "$OSS_CAD/lib/ivl" -g2012 $DEF -o tb.vvp "$HERE/tb_ac_sdram.v" core_p8.v "$REPO/rtl/p8/pce_ram_sdram2.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
-vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:|cpu_a"
+vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:|cpu_a|stall:"

@@ -11,6 +11,7 @@
 `endif
 module tb_ac_sdram;
     reg clk = 0; always #5833 clk = ~clk;                       // 85.714 MHz
+    integer acc_ac = 0, acc_cd = 0, stl_ac = 0, stl_cd = 0; reg rdy_q = 1;       // stall statistics (below)
     reg half = 0; always @(posedge clk) half <= ~half;
     wire clk_sys = half;                                        // 42.857 MHz
     reg clk_pix = 0; always #17500 clk_pix = ~clk_pix;
@@ -83,11 +84,19 @@ module tb_ac_sdram;
             done = 1;
             for (i = 0; i < 32; i = i + 1) if (lines[i] !== exp[i]) begin errs = errs + 1; if (errs < 6) $display("FAIL: line %0d = %0s want %0s", i, lines[i], exp[i]); end
             $display("lines: %0s %0s %0s %0s %0s %0s %0s", lines[0], lines[1], lines[2], lines[3], lines[4], lines[5], lines[6]);
+            $display("stall: card RAM %0d accesses, %0d clk_sys waiting (%0d per access); CD RAM %0d accesses, %0d waiting (%0d per access)", acc_ac, stl_ac, acc_ac ? stl_ac / acc_ac : 0, acc_cd, stl_cd, acc_cd ? stl_cd / acc_cd : 0);
             $display("CD AC SDRAM CORE SIM: %0s", errs == 0 ? "PASS" : "FAIL");
             $finish;
         end
     end
     integer n_xw = 0, n_xr = 0, n_rom = 0, n_stall = 0; always @(posedge clk_sys) begin if (xr_ce & xr_wr) n_xw = n_xw + 1; if (xr_ce & xr_rd) n_xr = n_xr + 1; if (rom_rd) n_rom = n_rom + 1; if (!xr_rdy) n_stall = n_stall + 1; end
+    // stall statistics per region: accesses (falling edges of the RAM client's ready) and clk_sys clocks spent waiting, card RAM (xr_a[21] = 0) and CD RAM (1)
+   
+    always @(posedge clk_sys) begin
+        rdy_q <= xr_rdy;
+        if (rdy_q && !xr_rdy) begin if (xr_a[21]) acc_cd = acc_cd + 1; else acc_ac = acc_ac + 1; end
+        if (!xr_rdy) begin if (xr_a[21]) stl_cd = stl_cd + 1; else stl_ac = stl_ac + 1; end
+    end
     reg xseen = 0;
     always @(posedge clk_sys) if (!xseen && reset_n && (^core.core.cpu_a === 1'bx || core.core.vdc0_busy_n === 1'bx)) begin xseen = 1; $display("first X at %0t: cpu_a %h busy_n %b  vdc0 busy %b", $time, core.core.cpu_a, core.core.vdc0_busy_n, core.core.vdc0_busy_n); end
 `ifdef PCTRACE
