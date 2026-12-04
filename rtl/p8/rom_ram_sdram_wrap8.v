@@ -1,4 +1,4 @@
-// rom_ram_sdram_wrap8.v (phase 8): rom_ram_sdram_wrap.v with the two-port RAM client (rtl/p8/pce_ram_sdram2.v: CD RAM on BSRAM, Arcade Card RAM on RV); the controller is built with PCEHERO_BSRAM_4MB.
+// rom_ram_sdram_wrap8.v (phase 8): rom_ram_sdram_wrap.v with the cached two-port RAM client (rtl/p8/pce_ram_sdram3.v: CD RAM on BSRAM, Arcade Card RAM on RV, read cache with prefetch; pce_ram_sdram2.v is the same without the cache); the controller is built with PCEHERO_BSRAM_4MB.
 // rom_ram_sdram_wrap.v: rom_sdram_wrap (rtl/p4) plus the CD RAM client (pce_ram_sdram.v) on the BSRAM port of the same controller. The ROM adapter keeps the `rom_*` port.
 // SDRAM pins are named as in the working 45F ports (MiniMig/snescore snestang.lpf: O_sdram_*, IO_sdram_dq).
 module rom_ram_sdram_wrap8 (
@@ -36,7 +36,7 @@ module rom_ram_sdram_wrap8 (
     reg rdy_m = 0, rdy_s = 0, ld_m = 0, ld_s = 0; always @(posedge clk_sys) begin rdy_m <= ready; rdy_s <= rdy_m; ld_m <= ld_done; ld_s <= ld_m; end
     wire [22:1] rv_addr; wire [15:0] rv_din, rv_dout; wire [1:0] rv_ds; wire rv_we, rv_req, rv_ack;
     wire [19:0] bs_addr; wire [15:0] bs_din, bs_dout; wire [1:0] bs_ds; wire bs_we, bs_req, bs_ack, bs_done;
-    pce_ram_sdram2 ramc (.clk_sys(clk_sys), .rstn(resetn), .enable(rdy_s & ld_s), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a(xr_a), .ext_do(xr_do),
+    pce_ram_sdram3 ramc (.clk_sys(clk_sys), .rstn(resetn), .enable(rdy_s & ld_s), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a(xr_a), .ext_do(xr_do),
         .ext_di(xr_di), .ram_rdy(xr_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done),
         .rv_addr(rv_addr), .rv_din(rv_din), .rv_ds(rv_ds), .rv_we(rv_we), .rv_req(rv_req), .rv_ack(rv_ack), .rv_dout(rv_dout));
     sdram_snes #(.FREQ(85_714_000)) ctrl (

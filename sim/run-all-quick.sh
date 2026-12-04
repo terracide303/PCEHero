@@ -32,6 +32,10 @@ run "whole core + Arcade Card: card RAM and CD RAM" pass sh sim/run-ac-sdram-sim
 run "same, card switched off (card absent)"  pass sh sim/run-ac-sdram-sim.sh "$WORK" noac
 run "same, RV read wait too short (negative control)" fail sh sim/run-ac-sdram-sim.sh "$WORK" rvw1
 run "same, CD RAM overlapping card RAM (negative control)" fail sh sim/run-ac-sdram-sim.sh "$WORK" overlap
+run "Arcade Card RAM client with read cache (unit bench)" pass sh rtl/p8/sim_ram_sdram3.sh
+run "same, code-like traffic"                pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh rtl/p8/sim_ram_sdram3.sh -DCODELIKE
+run "whole core + Arcade Card with the cached client" pass sh sim/run-ac-sdram-sim.sh "$WORK" cache
+run "code from CD RAM: cached client at least 25% faster" pass sh sim/check-cache-speed.sh "$WORK"
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD

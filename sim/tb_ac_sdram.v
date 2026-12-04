@@ -33,7 +33,11 @@ module tb_ac_sdram;
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
         .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
         .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
-    pce_ram_sdram2 #(.RV_WAIT(`RVW)) ramc (.clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a(xr_a), .ext_do(xr_do),
+    `ifdef CACHE
+    pce_ram_sdram3 #(.RV_WAIT(`RVW)) ramc (
+`else
+    pce_ram_sdram2 #(.RV_WAIT(`RVW)) ramc (
+`endif.clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a(xr_a), .ext_do(xr_do),
         .ext_di(xr_di), .ram_rdy(xr_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done),
         .rv_addr(rv_addr), .rv_din(rv_din), .rv_ds(rv_ds), .rv_we(rv_we), .rv_req(rv_req), .rv_ack(rv_ack), .rv_dout(rv_dout));
     sdram_snes #(.FREQ(85_714_000)) ctrl (
@@ -65,12 +69,18 @@ module tb_ac_sdram;
     reg [8*9-1:0] exp [0:31];
     function [7:0] hexd(input integer n); hexd = n < 10 ? 48 + n : 55 + n; endfunction
     initial begin
-`ifdef NOAC
+`ifdef EXEC
+        exp[0] = "0000:00AA";
+`elsif NOAC
         exp[0] = "0000:0000"; exp[1] = "0001:0001"; exp[2] = "0002:0000"; exp[3] = "0003:00FF"; exp[4] = "0004:00FF"; exp[5] = "0005:0078"; exp[6] = "0006:0000"; exp[7] = "0007:FFFF"; exp[8] = "0008:FFFF"; exp[9] = "0009:FFFF"; exp[10] = "000A:FFFF"; exp[11] = "000B:0000"; exp[12] = "000C:0000"; exp[13] = "000D:0000";   // card off (shift unit and ports read the empty bus $FF): id byte FF, no real matches (the one match in word 1 is X = $5A, where X xor $A5 = $FF = the empty bus), the window page $40 is a ROM mirror (first ROM byte $78), CD RAM still fine
 `else
         exp[0] = "0000:00FF"; exp[1] = "0001:00FF"; exp[2] = "0002:0010"; exp[3] = "0003:00FF"; exp[4] = "0004:0051"; exp[5] = "0005:0005"; exp[6] = "0006:00FF"; exp[7] = "0007:6780"; exp[8] = "0008:2345"; exp[9] = "0009:7802"; exp[10] = "000A:3456"; exp[11] = "000B:0010"; exp[12] = "000C:0010"; exp[13] = "000D:0010";   // make_ac_rom.py
 `endif
+`ifdef EXEC
+        for (i = 1; i < 32; i = i + 1) begin exp[i] = "0000:0000"; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
+`else
         for (i = 14; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
+`endif
     end
     always begin
         @(negedge uart_tx);
@@ -85,6 +95,7 @@ module tb_ac_sdram;
             for (i = 0; i < 32; i = i + 1) if (lines[i] !== exp[i]) begin errs = errs + 1; if (errs < 6) $display("FAIL: line %0d = %0s want %0s", i, lines[i], exp[i]); end
             $display("lines: %0s %0s %0s %0s %0s %0s %0s", lines[0], lines[1], lines[2], lines[3], lines[4], lines[5], lines[6]);
             $display("stall: card RAM %0d accesses, %0d clk_sys waiting (%0d per access); CD RAM %0d accesses, %0d waiting (%0d per access)", acc_ac, stl_ac, acc_ac ? stl_ac / acc_ac : 0, acc_cd, stl_cd, acc_cd ? stl_cd / acc_cd : 0);
+            $display("finished at %0t ns", $time / 1000);
             $display("CD AC SDRAM CORE SIM: %0s", errs == 0 ? "PASS" : "FAIL");
             $finish;
         end
@@ -97,8 +108,11 @@ module tb_ac_sdram;
         if (rdy_q && !xr_rdy) begin if (xr_a[21]) acc_cd = acc_cd + 1; else acc_ac = acc_ac + 1; end
         if (!xr_rdy) begin if (xr_a[21]) stl_cd = stl_cd + 1; else stl_ac = stl_ac + 1; end
     end
+    // ring of the last RAM accesses (printed when the first X appears)
+    reg [21:0] lg_a [0:7]; reg [7:0] lg_d [0:7]; reg [7:0] lg_w; integer lg_n = 0, lg_i;
+    always @(posedge clk_sys) if (xr_cpu_ce && xr_ce) begin lg_a[lg_n & 7] = xr_a; lg_d[lg_n & 7] = xr_wr ? xr_do : xr_di; lg_w[lg_n & 7] = xr_wr; lg_n = lg_n + 1; end
     reg xseen = 0;
-    always @(posedge clk_sys) if (!xseen && reset_n && (^core.core.cpu_a === 1'bx || core.core.vdc0_busy_n === 1'bx)) begin xseen = 1; $display("first X at %0t: cpu_a %h busy_n %b  vdc0 busy %b", $time, core.core.cpu_a, core.core.vdc0_busy_n, core.core.vdc0_busy_n); end
+    always @(posedge clk_sys) if (!xseen && reset_n && (^core.core.cpu_a === 1'bx || core.core.vdc0_busy_n === 1'bx)) begin xseen = 1; $display("first X at %0t: cpu_a %h busy_n %b  vdc0 busy %b", $time, core.core.cpu_a, core.core.vdc0_busy_n, core.core.vdc0_busy_n); for (lg_i = 0; lg_i < 8; lg_i = lg_i + 1) $display("  access %0d: %s %h data %h", lg_n - 8 + lg_i, lg_w[(lg_n - 8 + lg_i) & 7] ? "WR" : "RD", lg_a[(lg_n - 8 + lg_i) & 7], lg_d[(lg_n - 8 + lg_i) & 7]); end
 `ifdef PCTRACE
     always #500000000 $display("%0t cpu_a %h", $time, core.core.cpu_a);        // PCTRACE: where is the CPU every 0.5 ms
 `endif
