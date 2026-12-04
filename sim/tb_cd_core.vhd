@@ -28,6 +28,7 @@ architecture sim of tb_cd_core is
     function hexd(n : natural) return character is begin if n < 10 then return character'val(48 + n); else return character'val(55 + n); end if; end function;
     signal done, rx_done : boolean := false;
     signal cmds_seen : natural := 0; signal audio_pairs : natural := 0;
+    signal psg_lmin, psg_lmax, psg_rmin, psg_rmax : integer := 0;      -- MODE 4 (make_cd_rom.py --psg): range of the PSG output after 2 ms
 begin
     clk <= not clk after 11667 ps when not done;
     clk_pix <= not clk_pix after 17500 ps when not done;
@@ -151,7 +152,24 @@ begin
         end loop;
         wait;
     end process;
+    psg_obs : process (clk)
+        variable lmin, lmax, rmin, rmax : integer := 0;
+    begin
+        if rising_edge(clk) and now > 2 ms then
+            if to_integer(psg_l) < lmin then lmin := to_integer(psg_l); end if;
+            if to_integer(psg_l) > lmax then lmax := to_integer(psg_l); end if;
+            if to_integer(psg_r) < rmin then rmin := to_integer(psg_r); end if;
+            if to_integer(psg_r) > rmax then rmax := to_integer(psg_r); end if;
+            psg_lmin <= lmin; psg_lmax <= lmax; psg_rmin <= rmin; psg_rmax <= rmax;
+        end if;
+    end process;
     control : process begin
+        if MODE = 4 then
+            wait for 10 ms;
+            report "PSG output range: left " & integer'image(psg_lmin) & " .. " & integer'image(psg_lmax) & ", right " & integer'image(psg_rmin) & " .. " & integer'image(psg_rmax);
+            if psg_lmax - psg_lmin > 1000 and psg_rmax - psg_rmin > 1000 then report "PSG SIM: PASS"; else report "PSG SIM: FAIL (the PSG output does not move)" severity error; end if;
+            done <= true; wait;
+        end if;
         if not rx_done then wait until rx_done for SIM_CYCLES * 23334 ps; end if;
         if not rx_done then report "CD CORE SIM: FAIL (timeout, no complete dump)" severity error; end if;
         if MODE = 2 then

@@ -42,6 +42,21 @@ op(0xA9, 0xFF, 0x53, 0x01)                                              # MPR0 =
 op(0xA9, 0xF8, 0x53, 0x02)                                              # MPR1 = RAM at $2000
 op(0xA2, 0xFF, 0x9A)                                                    # LDX #$FF, TXS
 st(5, 0x0000); st(0, 0x0000); st0(0x02)                                 # VDC: no display, MAWR = 0, register VWR selected
+PSG = "--psg" in sys.argv                                               # PSG test (no CD): channel 0 plays a square wave at full volume, then the program idles; the testbench (tb_cd_core MODE 4) watches psg_l / psg_r
+sys.argv = [a for a in sys.argv if a != "--psg"]
+if PSG:
+    lda_i(0x00); sta(0x0800)                                            # channel select 0
+    lda_i(0xFF); sta(0x0801)                                            # main amplitude: left and right at maximum
+    lda_i(0x40); sta(0x0804); lda_i(0x00); sta(0x0804)                  # channel control: DDA on, then off = waveform write index reset (psg.vhd: the reset fires on the falling edge of DDA; writes go to the waveform only while DDA = 0)
+    op(0xA2, 16); label("pw1"); lda_i(0x1F); sta(0x0806); op(0xCA); br(0xD0, "pw1")   # 16 samples of $1F ...
+    op(0xA2, 16); label("pw2"); lda_i(0x00); sta(0x0806); op(0xCA); br(0xD0, "pw2")   # ... and 16 of 0: a square wave
+    lda_i(0x00); sta(0x0802); lda_i(0x01); sta(0x0803)                  # frequency period $100
+    lda_i(0xFF); sta(0x0805)                                            # pan: both sides at maximum
+    if not os.environ.get("PSG_OFF"): lda_i(0x9F); sta(0x0804)         # channel on (bit 7), volume 31 (PSG_OFF=1 leaves it out: negative control)
+    if os.environ.get("PSG_DDA"):                                       # debugging aid: direct-D/A mode, the CPU writes the output sample itself ($1F, $00, ...); no waveform, no frequency
+        lda_i(0xDF); sta(0x0804)                                        # channel on, DDA, volume 31
+        label("dda"); lda_i(0x1F); sta(0x0806); lda_i(0x00); sta(0x0806); br(0x80, "dda")
+    label("psgidle"); br(0x80, "psgidle")                               # BRA *
 # 1. the SCSI transaction
 if RAM_ONLY:
     for a in (0x2010, 0x2011, 0x2012, 0x2013, 0x2014): stz(a)

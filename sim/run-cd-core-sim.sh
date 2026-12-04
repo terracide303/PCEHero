@@ -9,6 +9,7 @@ D="$W/cdcore"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
 MODE=0; ROMARG=""; SIMC=600000
 if [ "$2" = read6 ]; then MODE=1; ROMARG="--read6"; SIMC=20000000; fi
 if [ "$2" = play ]; then MODE=2; ROMARG="--play"; SIMC=20000000; fi
+if [ "$2" = psg ]; then MODE=4; ROMARG="--psg"; SIMC=600000; fi      # psg: the ROM plays a note on PSG channel 0; the output range of psg_l / psg_r is checked (no CD involved)
 python3 -I "$HERE/testrom/make_cd_rom.py" cdtest.pce $ROMARG >/dev/null
 xxd -p -c1 cdtest.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
@@ -23,4 +24,4 @@ for f in $(cat "$W/core.files" | sed "s# src/core/cd_stub.vhd# CDFILES#" | sed "
 done
 for f in pce_scaler.vhd pcehero_p6_core.vhd tb_cd_core.vhd; do ghdl -a --std=08 -frelaxed -fsynopsys $f 2>&1 | grep -i " error" || true; done
 ghdl -e --std=08 -frelaxed -fsynopsys tb_cd_core 2>&1 | grep -i " error" || true
-./tb_cd_core -gMODE=$MODE -gSIM_CYCLES=$SIMC --ieee-asserts=disable --max-stack-alloc=4096 2>&1 | grep -E "MCU|lines:|pairs|period|PASS|FAIL" | head -20
+./tb_cd_core -gMODE=$MODE -gSIM_CYCLES=$SIMC --ieee-asserts=disable --max-stack-alloc=4096 2>&1 | grep -E "MCU|lines:|pairs|period|PASS|FAIL|PSG" | head -20
