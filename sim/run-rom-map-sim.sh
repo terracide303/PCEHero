@@ -10,19 +10,20 @@ HERE=$(cd "$(dirname "$0")" && pwd); WORK=$1; KB=$2
 mkdir -p "$WORK/rommap"
 SZ=$(python3 -c "print('%02x' % (($KB * 1024) >> 16))")
 python3 "$HERE/testrom/make_rom_map.py" "$KB" "$WORK/rommap/map$KB.pce"
-sed -e 's/array (0 to 262143)/array (0 to 1048575)/' -e 's/ROM_A(17 downto 0)/ROM_A(19 downto 0)/g' \
+if [ "$KB" -gt 1024 ]; then AW=4194303; AB=21; NW=256; else AW=1048575; AB=19; NW=64; fi     # 2.5 MB: 4 MB array, 22-bit address
+sed -e "s/array (0 to 262143)/array (0 to $AW)/" -e "s/ROM_A(17 downto 0)/ROM_A($AB downto 0)/g" \
     -e "s/signal ROM_SZ    : std_logic_vector(7 downto 0) := x\"04\"/signal ROM_SZ    : std_logic_vector(7 downto 0) := x\"$SZ\"/" \
     -e 's/signal ROM_POP   : std_logic := .1./signal ROM_POP   : std_logic := '"'0'"'/' \
     "$HERE/pce_tb_ghdl_llvm.vhd" > "$WORK/rommap/tb.vhd"
 grep -c "x\"$SZ\"" "$WORK/rommap/tb.vhd" >/dev/null
-TB_FILE="$WORK/rommap/tb.vhd" sh "$HERE/run-sim.sh" -c 300000 -r "$WORK/rommap/map$KB.pce" -w "$WORK/rommap/w$KB" > "$WORK/rommap/run$KB.log" 2>&1 || { tail -20 "$WORK/rommap/run$KB.log"; exit 1; }
+TB_FILE="$WORK/rommap/tb.vhd" sh "$HERE/run-sim.sh" -c 600000 -r "$WORK/rommap/map$KB.pce" -w "$WORK/rommap/w$KB" > "$WORK/rommap/run$KB.log" 2>&1 || { tail -20 "$WORK/rommap/run$KB.log"; exit 1; }
 V="$WORK/rommap/w$KB/patched/run/sim/vram_golden.txt"
-python3 - "$V" > "$WORK/rommap/sim$KB.txt" <<'P'
+python3 - "$V" $NW > "$WORK/rommap/sim$KB.txt" <<'P'
 import sys
-w = [0] * 64
+n = int(sys.argv[2]); w = [0] * n
 for ln in open(sys.argv[1]):
     a, v = ln.strip().split(": "); a = int(a[1:], 16)
-    if a < 64: w[a] = int(v, 16)
-print(" ".join("%d" % (w[i // 2] >> (8 * (i & 1)) & 255) for i in range(128)))
+    if a < n: w[a] = int(v, 16)
+print(" ".join("%d" % (w[i // 2] >> (8 * (i & 1)) & 255) for i in range(2 * n)))
 P
 cat "$WORK/rommap/sim$KB.txt"
