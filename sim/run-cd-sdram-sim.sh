@@ -7,6 +7,8 @@ HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE"); W=$1
 export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
 D="$W/cdsdram"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
 DEF=""; ROMARG="--ram-only"; if [ "$2" = adpcm ]; then DEF="-DADPCM"; ROMARG="--adpcm"; fi
+if [ "$2" = adma0 ]; then DEF="-DADMA -DADMA0"; ROMARG="--adpcm-dma"; fi      # adma0: negative control, the sector is all zero, the sim must FAIL
+if [ "$2" = adma ]; then DEF="-DADMA"; ROMARG="--adpcm-dma"; fi          # adma: READ(6) with the ADPCM DMA on, then play (MCU model sends $77 bytes)
 python3 -I "$HERE/testrom/make_cd_rom.py" cdram.pce $ROMARG >/dev/null
 xxd -p -c1 cdram.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done

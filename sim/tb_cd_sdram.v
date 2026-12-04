@@ -3,7 +3,9 @@
 // unit bench (rtl/p6/tb_ram_sdram.v, a CPU model) cannot: the real CPU's wait line (ROM_RDY and the RAM client's ready), the strobes of the real core and the real ready/CPU-enable timing.
 // A model of the MCU on the CD link sends the ENABLE message (CD_EN on) first.
 `timescale 1ps/1ps
-`ifdef ADPCM
+`ifdef ADMA
+`define TMO 40000000000   // 40 ms: the sector DMA and the playing
+`elsif ADPCM
 `define TMO 30000000000   // 30 ms: loading and playing the ADPCM data takes about 10 ms
 `else
 `define TMO 3000000000
@@ -49,7 +51,31 @@ module tb_cd_sdram;
     task mbyte(input [7:0] b, input st); begin
         @(posedge clk_sys); cd_to <= b; cd_start <= st; cd_strobe <= 1; @(posedge clk_sys); cd_strobe <= 0; cd_start <= 0; repeat (6) @(posedge clk_sys);
     end endtask
+`ifndef ADMA
     initial begin #1000000; mbyte(8'h04, 1); mbyte(8'h01, 0); end
+`else
+    // MCU for the DMA run (-DADMA): ENABLE, then answer like the drive code: command 08 (READ(6)) = one data sector of $77 bytes, then status good at the end of the data phase
+    reg [111:0] w; integer k, m;
+    initial begin
+        #1000000; mbyte(8'h04, 1); mbyte(8'h01, 0);
+        forever begin
+            @(posedge cd_int);
+            mbyte(8'h00, 1); mbyte(8'h00, 0); mbyte(8'h00, 0);
+            for (k = 0; k < 14; k = k + 1) begin w[k*8 +: 8] = cd_from; mbyte(8'h00, 0); end
+            if (w[103:96] == 8'h00) begin
+                if (w[7:0] == 8'h08) begin
+                    mbyte(8'h02, 1); mbyte(8'h02, 0); mbyte(8'h00, 0); mbyte(8'h88, 0);          // DATA, channel 2, header 0x8800, 2048 bytes
+                    for (m = 0; m < 2048; m = m + 1) mbyte(`ifdef ADMA0 8'h00 `else 8'h77 `endif, 0);      // -DADMA0: empty sector, the negative control
+                end else begin
+                    mbyte(8'h01, 1); mbyte(8'h00, 0); mbyte(8'h00, 0); mbyte(8'h00, 0); mbyte(8'h00, 0);   // SET: status good, message good
+                end
+            end else if (w[103:96] == 8'h02) begin
+                mbyte(8'h01, 1); mbyte(8'h00, 0); mbyte(8'h00, 0); mbyte(8'h00, 0); mbyte(8'h00, 0);       // the next sector is wanted, there is none: status good
+            end
+            #100000;
+        end
+    end
+`endif
 
     // UART receiver: 8N1, 8 clk_sys per bit; the logger sends '#', then 32 lines "AAAA:DDDD"
     reg [8*9-1:0] lines [0:40]; integer nl = 0, pos = 0, i; reg [7:0] b; reg [8*9-1:0] cur; integer errs = 0; reg done = 0;
@@ -58,7 +84,9 @@ module tb_cd_sdram;
     function [7:0] hexd(input integer n); hexd = n < 10 ? 48 + n : 55 + n; endfunction
     initial begin
         exp[0] = "0000:0000"; exp[1] = "0001:0000"; exp[2] = "0002:0000"; exp[3] = "0003:0000"; exp[4] = "0004:0000"; exp[5] = "0005:00FF";
-`ifdef ADPCM
+`ifdef ADMA
+        exp[0] = "0000:0000"; exp[1] = "0001:0000"; exp[2] = "0002:0008"; exp[3] = "0003:00F8"; exp[5] = "0005:0000";     // ADPCM DMA program (make_cd_rom.py --adpcm-dma): status, message, play bit set, $1800 in the message phase ($F8), ...
+`elsif ADPCM
         exp[0] = "0000:0008"; exp[1] = "0001:0001"; exp[5] = "0005:0000";     // ADPCM program (make_cd_rom.py --adpcm): play bit after the start, end flag after the end
 `endif
         for (i = 6; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
@@ -82,7 +110,11 @@ module tb_cd_sdram;
             done = 1;
             for (i = 0; i < 32; i = i + 1) if (lines[i] !== exp[i]) begin errs = errs + 1; if (errs < 6) $display("FAIL: line %0d = %0s want %0s", i, lines[i], exp[i]); end
             $display("lines: %0s %0s %0s %0s %0s %0s %0s", lines[0], lines[1], lines[2], lines[3], lines[4], lines[5], lines[6]);
-`ifdef ADPCM
+`ifdef ADMA
+            $display("ADPCM output: %0d changes, largest value %0d", adp_moves, adp_max);
+            if (adp_moves < 20 || adp_max < 20000) begin errs = errs + 1; $display("FAIL: ADPCM output too small (a DMA sector of $77 must climb to about 32000; empty RAM gives about 4000)"); end
+            $display("CD ADPCM DMA SIM: %0s", errs == 0 ? "PASS" : "FAIL");
+`elsif ADPCM
             $display("ADPCM output: %0d changes, largest value %0d", adp_moves, adp_max);
             if (adp_moves < 50 || adp_max < 20000) begin errs = errs + 1; $display("FAIL: ADPCM output too small (data $77 must climb to about 32000; $00 data gives about 4000)"); end
             $display("CD ADPCM NETLIST SIM: %0s", errs == 0 ? "PASS" : "FAIL");
