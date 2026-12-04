@@ -14,7 +14,7 @@ module pce_video_select #(
     output wire        fallback                 // 1 = bars are shown
 );
     // loss watchdog on the core's vsync (active low): restart on its falling edge
-    reg vs_d = 1'b1; reg [LOSS_BITS:0] since = 0;
+    reg vs_d = 1'b1; reg [LOSS_BITS:0] since = {1'b1, {LOSS_BITS{1'b0}}};   // starts as 'no picture': the bars run from the first clock (2026-12-04: the monitor must not see 36 ms of a sync-less stream first)
     always @(posedge clk_pixel) begin
         vs_d <= c_vs;
         if (vs_d & ~c_vs) since <= 0; else if (!since[LOSS_BITS]) since <= since + 1'b1;
