@@ -14,6 +14,6 @@ sv2v -DECP5 hdmi/hdmi_audio_tx.sv hdmi/tmds_channel.sv hdmi/serializer_ecp5_snes
 CORE=$(cat core.files)
 cp p5/pcehero_menu.hex .   # sysctrl.v reads pcehero_menu.hex from the folder yosys runs in
 yosys -m ghdl -p "read_verilog -sv -DLATTICE p5/sector_dpram.v p5/pll_p4.v p5/dvi_tx_sv2v.v p5/sdram_cl2_3ch.v p5/pce_rom_sdram3.v p5/rom_sdram_wrap.v p5/mcu_spi.v p5/sysctrl.v p5/hid.v p5/osd_u8g2.v p5/sd_card.v p5/sd_rw.v p5/sdcmd_ctrl.v p5/pce_companion.v p5/pce_osd_mix.v p5/pce_video_select.v p5/pce_audio_mix.v p5/pce_button_filter.v p5/joypad.v p5/pce_pads.v p5/pcehero_p5_top.v; ghdl --std=08 -frelaxed -fsynopsys $CORE p5/pce_scaler.vhd p5/pcehero_p5_core.vhd -e pcehero_p5_core; synth_ecp5 -top pcehero_p5_top -json p5/p5.json; stat" > p5/synth.log
-nextpnr-ecp5 --45k --package CABGA256 --speed 8 --json p5/p5.json --lpf p5/p5.lpf --seed ${SEED:-1} --textcfg p5/p5.cfg > p5/pnr.log 2>&1
+nextpnr-ecp5 --45k --package CABGA256 --speed 8 --json p5/p5.json --lpf p5/p5.lpf --seed ${SEED:-1} --tmg-ripup --textcfg p5/p5.cfg > p5/pnr.log 2>&1
 ecppack --compress p5/p5.cfg p5/p5.bit
 grep -E "Total LUT4s|Total DFFs|DP16KD:|Max frequency|ERROR" p5/pnr.log | tail -12
