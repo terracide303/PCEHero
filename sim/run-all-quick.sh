@@ -36,6 +36,10 @@ run "Arcade Card RAM client with read cache (unit bench)" pass sh rtl/p8/sim_ram
 run "same, code-like traffic"                pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh rtl/p8/sim_ram_sdram3.sh -DCODELIKE
 run "whole core + Arcade Card with the cached client" pass sh sim/run-ac-sdram-sim.sh "$WORK" cache
 run "code from CD RAM: cached client at least 25% faster" pass sh sim/check-cache-speed.sh "$WORK"
+run "colour bars when the core gives no picture"   pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-small-rtl-sim.sh video
+run "button filter: debounce and stuck button"      pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-small-rtl-sim.sh button
+run "button filter: held at power-on"               pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-small-rtl-sim.sh boot
+run "button filter, guard too long (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-small-rtl-sim.sh buttonctl
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD

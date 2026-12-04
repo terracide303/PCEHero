@@ -25,7 +25,11 @@ module pcehero_p5_top (
     wire clk_x5, clk_sys, clk_pix, clk_sd, locked;
     pll_p4 pll (.clkin(clk50), .clkout0(clk_x5), .clkout1(clk_sys), .clkout2(clk_pix), .clkout3(clk_sd), .locked(locked));
 
-    wire resetn = locked & s0_n;
+    // the two board buttons through a debounce and stuck-button guard (rtl/input/pce_button_filter.v): a button that stays pressed (as on the Tang Nano) is dropped after 12.5 s
+    wire s0_p, s1_p;
+    pce_button_filter f_s0 (.clk(clk_sys), .in_n(s0_n), .out(s0_p));
+    pce_button_filter f_s1 (.clk(clk_sys), .in_n(s1_n), .out(s1_p));
+    wire resetn = locked & ~s0_p;
 
     // ---- companion: SD card, menu, pads ----
     wire [7:0] st_data; wire st_valid, st_loading, st_loaded; wire [23:0] rom_bytes;
@@ -37,7 +41,7 @@ module pcehero_p5_top (
         .mcu_din(mcu_din), .mcu_dout(mcu_dout), .mcu_clk(mcu_clk), .mcu_ss(mcu_ss), .mcu_intn(mcu_intn), .mcu_spare(1'b0),
         .osd_clk(clk_pix), .osd_enable(osd_enable), .osd_x(osd_x), .osd_y(osd_y), .osd_color(osd_color),
         .cd_strobe(), .cd_start(), .cd_data_to_cd(), .cd_data_from_cd(8'h00), .cd_int(1'b0),
-        .buttons({~s1_n, ~s0_n}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
+        .buttons({s1_p, s0_p}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
         .dout(st_data), .dout_valid(st_valid), .loading(st_loading), .rom_bytes(rom_bytes), .loaded(st_loaded));
 
     // ROM size: ROM_SZ for the core is the size in 64 KB units (what MiSTer does too); the core's own address mangling then makes 384 KB, 768 KB and 2.5 MB HuCards
@@ -68,10 +72,13 @@ module pcehero_p5_top (
     joypad #(.MULTITAP(1)) joypad (.clk(clk_sys), .joy_out_sel(joy_out[0]), .joy_out_clr(joy_out[1]), .p1(p1), .p2(p2), .p1_turbo(t1), .p2_turbo(t2), .turbo_en(1'b0), .joy_in(joy_in));
 
     // ---- core, picture ----
-    wire [23:0] px_rgb, mx_rgb; wire px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs, px_row, px_last; wire signed [15:0] psg_l, psg_r;
+    wire [23:0] c_rgb, px_rgb, mx_rgb; wire c_de, c_hs, c_vs, c_row, c_last, px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs, px_row, px_last; wire signed [15:0] psg_l, psg_r; wire bars_on;
     pcehero_p5_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(locked), .hold(hold), .led(led), .uart_tx(uart_tx),
-                          .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs), .px_row(px_row), .px_last(px_last), .psg_l(psg_l), .psg_r(psg_r), .joy_out(joy_out), .joy_in(joy_in),
+                          .px_rgb(c_rgb), .px_de(c_de), .px_hs(c_hs), .px_vs(c_vs), .px_row(c_row), .px_last(c_last), .psg_l(psg_l), .psg_r(psg_r), .joy_out(joy_out), .joy_in(joy_in),
                           .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]));
+    // colour bars on the same raster whenever the core gives no picture (no game loaded, core held in reset): proves HDMI and the menu overlay work without a game
+    pce_video_select vsel (.clk_pixel(clk_pix), .c_rgb(c_rgb), .c_de(c_de), .c_hs(c_hs), .c_vs(c_vs), .c_row(c_row), .c_last(c_last),
+                           .rgb(px_rgb), .de(px_de), .hs(px_hs), .vs(px_vs), .row(px_row), .last(px_last), .fallback(bars_on));
     pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     // ---- sound: PSG mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)
