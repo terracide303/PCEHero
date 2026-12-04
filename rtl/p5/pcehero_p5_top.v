@@ -83,7 +83,14 @@ module pcehero_p5_top (
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     // ---- sound: PSG mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)
     wire [15:0] au_l, au_r; wire au_tick, au_clk;
-    pce_audio_mix mix (.clk_sys(clk_sys), .psg_l(psg_l), .psg_r(psg_r), .cdda_l(16'sd0), .cdda_r(16'sd0), .adpcm(16'sd0),
+`ifdef PCEHERO_TONE
+    // debug build only (TONE=1 in build_p5.sh): a steady 1 kHz square wave is added through the ADPCM input (half level on both sides), to tell a silent PSG from a rejected HDMI audio stream
+    reg [15:0] tcnt = 0; reg tsq = 0; always @(posedge clk_sys) if (tcnt == 16'd21427) begin tcnt <= 0; tsq <= ~tsq; end else tcnt <= tcnt + 1'b1;
+    wire signed [15:0] tone = tsq ? 16'sd12000 : -16'sd12000;
+`else
+    wire signed [15:0] tone = 16'sd0;
+`endif
+    pce_audio_mix mix (.clk_sys(clk_sys), .psg_l(psg_l), .psg_r(psg_r), .cdda_l(16'sd0), .cdda_r(16'sd0), .adpcm(tone),
                        .clk_pixel(clk_pix), .tick(au_tick), .audio_l(au_l), .audio_r(au_r));
     hdmi_audio_tx tx (.clk_pixel(clk_pix), .clk_x5(clk_x5), .reset(~locked), .rgb(mx_rgb), .de(mx_de), .hsync(mx_hs), .vsync(mx_vs), .row_act(px_row), .last_row(px_last),
                       .audio_l(au_l), .audio_r(au_r), .clk_audio_o(au_clk), .audio_tick(au_tick), .data_p(gpdi_dp), .clk_p(gpdi_clkp));
