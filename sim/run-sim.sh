@@ -28,7 +28,7 @@ if [ $PATCHED = 1 ]; then
   for p in 0002 0003 0004 0005 0006 0008 0009; do for f in "$REPO"/patches/$p-*.patch; do patch -s -p1 -d "$D/tn" < "$f"; done; done
   cp "$REPO/patches/sdpram.vhd" "$D/tn/rtl/sdpram.vhd"
 fi
-cp "$HERE/pce_tb_ghdl_llvm.vhd" "$D/pce_tb_ghdl_llvm.vhd"
+cp "${TB_FILE:-$HERE/pce_tb_ghdl_llvm.vhd}" "$D/pce_tb_ghdl_llvm.vhd"      # TB_FILE: another testbench (sim/run-rom-map-sim.sh)
 cd "$D"       # from here on only relative names: GHDL and the shell split paths at the space in "External II"
 T=tn; M=$T/source/mister; H=$M/HUC6280
 FILES="$T/rtl/init_pkg.vhd $([ $PATCHED = 1 ] && echo "$T/rtl/sdpram.vhd") $T/rtl/dpram.vhd $T/rtl/dprom.vhd $M/CEGen.vhd $T/rtl/huc6260.vhd $T/rtl/huc6270.vhd $T/rtl/psg.vhd

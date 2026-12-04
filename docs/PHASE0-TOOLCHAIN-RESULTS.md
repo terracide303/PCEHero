@@ -193,3 +193,7 @@ The owner pointed at the known working cores for the **Icepi Zero XL (LFE5U-45F)
 
 ## Update 2026-12-03 (evening): big images through the stream loader and the ROM adapter (`rtl/p4/tb_rom_big.v`, `rtl/p4/sim_rom_big.sh`)
 `pce_rom_sdram3` + snescore's controller + the SDRAM model, with the image streamed in byte by byte (the SD card path, one byte per 4 system clocks), the mask computed as the top does (next power of two minus one), then 20,000 random reads over the whole image plus the first and last 4 KB in order, every byte compared with a pattern, the CPU model waiting on `rom_rdy`: **384 KB, 768 KB and 2.5 MB images: 0 errors, no stream overflow.** Before this only an 8 KB image had been tried. (This tests the loader and the adapter, not the core's own address mangling for odd sizes, which is MiSTer's code.)
+
+### Update 2026-12-04 (night): HuCard page map checked against Geargrafx
+`sim/check-rom-map.sh` (details in docs/TODO.md, section "Checked 2026-12-04 (night)"): own tagged-bank ROMs of 256, 384 and 768 KB give the same ROM page map in the core (GHDL, ROM_SZ as the top sets it) and in Geargrafx, so the 384 KB mapping closes from "designed" to "checked in simulation". 512 KB differs (the core repeats the whole 512 KB at pages $40-$7F, Geargrafx and Mednafen show the last 256 KB); left as it is, proposal in TODO.md. 2.5 MB not covered. No hardware.
+
