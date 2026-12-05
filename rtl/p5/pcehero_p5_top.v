@@ -76,8 +76,11 @@ module pcehero_p5_top (
     pcehero_p5_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(locked), .hold(hold), .led(led), .uart_tx(uart_tx),
                           .px_rgb(c_rgb), .px_de(c_de), .px_hs(c_hs), .px_vs(c_vs), .px_row(c_row), .px_last(c_last), .psg_l(psg_l), .psg_r(psg_r), .joy_out(joy_out), .joy_in(joy_in),
                           .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]));
+    // While the core is held (no game yet, or the menu asked for a reset) its raster counters still run and make a few vsync pulses in the first milliseconds after power-up; the selector
+    // must not take those for a picture (it would switch to the core's raster and, 36 ms later, back to the bars: a disturbance at power-up that silenced the HDMI sound in the tone tests).
+    reg ok_m = 1'b0, core_ok = 1'b0; always @(posedge clk_pix) begin ok_m <= ~hold; core_ok <= ok_m; end
     // colour bars on the same raster whenever the core gives no picture (no game loaded, core held in reset): proves HDMI and the menu overlay work without a game
-    pce_video_select vsel (.clk_pixel(clk_pix), .c_rgb(c_rgb), .c_de(c_de), .c_hs(c_hs), .c_vs(c_vs), .c_row(c_row), .c_last(c_last),
+    pce_video_select vsel (.clk_pixel(clk_pix), .c_rgb(c_rgb), .c_de(c_de), .c_hs(c_hs), .c_vs(c_vs | ~core_ok), .c_row(c_row), .c_last(c_last),
                            .rgb(px_rgb), .de(px_de), .hs(px_hs), .vs(px_vs), .row(px_row), .last(px_last), .fallback(bars_on));
     pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
