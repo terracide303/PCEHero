@@ -118,7 +118,7 @@ begin
             -- Steady state: a console line starts every 1820 pixel clocks = two output lines, so at the moment `ls` fires ox is always H_RD_ALIGN - 1 (+- the synchroniser's jitter).
             -- A console that restarts (game reset, new game) has another line phase: ox is somewhere else when `ls` fires, and the read position must be re-aligned or the picture is torn
             -- (left part of a row from one console line, right part from the next). Done at once, even if the pause was too short for the loss detection below to notice.
-            if ls = '1' and (locked = '0' or abs(to_integer(ox) - (H_RD_ALIGN - 1)) > 2) then
+            if ls = '1' and (locked = '0' or ox > H_RD_ALIGN + 1 or ox < H_RD_ALIGN - 3) then
                 ox <= to_unsigned(H_RD_ALIGN, 10); locked <= '1';
             elsif ox = OLINE - 1 then ox <= (others => '0');
             else ox <= ox + 1; end if;
