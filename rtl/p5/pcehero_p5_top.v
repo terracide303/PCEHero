@@ -80,8 +80,8 @@ module pcehero_p5_top (
     // must not take those for a picture (it would switch to the core's raster and, 36 ms later, back to the bars: a disturbance at power-up that silenced the HDMI sound in the tone tests).
     reg ok_m = 1'b0, core_ok = 1'b0; always @(posedge clk_pix) begin ok_m <= ~hold; core_ok <= ok_m; end
     // colour bars on the same raster whenever the core gives no picture (no game loaded, core held in reset): proves HDMI and the menu overlay work without a game
-    pce_video_select vsel (.clk_pixel(clk_pix), .c_rgb(c_rgb), .c_de(c_de), .c_hs(c_hs), .c_vs(c_vs | ~core_ok), .c_row(c_row), .c_last(c_last),
-                           .rgb(px_rgb), .de(px_de), .hs(px_hs), .vs(px_vs), .row(px_row), .last(px_last), .fallback(bars_on));
+    // 2026-12-06: the raster never stops now (pce_scaler runs free with colour bars when no console feeds it), so no source switch is needed; pce_video_select is no longer used here.
+    assign px_rgb = c_rgb; assign px_de = c_de; assign px_hs = c_hs; assign px_vs = c_vs; assign px_row = c_row; assign px_last = c_last; assign bars_on = 1'b0;
     pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     // ---- sound: PSG mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)

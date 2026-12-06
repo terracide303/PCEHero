@@ -25,6 +25,7 @@ entity pce_scaler is
         HS_WIDTH    : natural := 62;
         VS_START    : natural := 3;     -- counted in lines at the moment hsync starts; 3 .. 8 = 9 front-porch lines (519 .. 524, 0 .. 2) before it, about 30 back-porch lines after. Was 0 / 6, edge at the line start
         VS_LINES    : natural := 6;
+        IDLE_LINES  : natural := 525;   -- lines per frame while no console feeds the scaler (the raster keeps running by itself, with colour bars)
         H_RD_ALIGN  : natural := 8;     -- ox at the first synchronised source line start; must be < H_ACT_START
         NDOT0       : natural := 270;   -- visible dots per line at the 5.37 / 7.16 / 10.74 MHz dot clocks
         NDOT1       : natural := 360;
@@ -66,6 +67,7 @@ architecture rtl of pce_scaler is
     signal ox, oy    : unsigned(9 downto 0) := (others => '0');
     signal oy_hs     : unsigned(9 downto 0) := (others => '0');   -- the line number as it was when hsync started: vsync changes together with the leading edge of hsync (CEA-861, progressive)
     signal locked    : std_logic := '0';
+    signal src_ok    : std_logic := '0';   -- 1 = a console frame start was seen recently; 0 = free-running raster with colour bars (power-up, game being loaded)
     signal fs_pend   : std_logic := '0';
     signal ndot      : unsigned(9 downto 0) := (others => '0');
     signal blank_line: std_logic := '0';
@@ -103,6 +105,7 @@ begin
         variable rd_dcc     : std_logic_vector(1 downto 0);
         variable ox_n       : unsigned(9 downto 0);
         variable acc_n      : unsigned(10 downto 0);
+        variable x_bar      : integer;
     begin
         if rising_edge(clk_pixel) then
             wsel_m <= wr_sel; wsel_s <= wsel_m; wsel_sd <= wsel_s;
@@ -119,7 +122,9 @@ begin
 
             if fs = '1' then fs_pend <= '1'; end if;
             if ox = OLINE - 1 then
-                if fs_pend = '1' or fs = '1' then oy <= (others => '0'); fs_pend <= '0';
+                if fs_pend = '1' or fs = '1' then oy <= (others => '0'); fs_pend <= '0'; src_ok <= '1';
+                elsif src_ok = '0' and oy = IDLE_LINES - 1 then oy <= (others => '0');                    -- no console: free-running frame
+                elsif src_ok = '1' and oy = 527 then oy <= (others => '0'); src_ok <= '0'; locked <= '0';  -- console lost (a normal frame is 524 to 526 lines): free-run, re-align at its next line
                 elsif oy /= 1023 then oy <= oy + 1; end if;
             end if;
 
@@ -153,7 +158,12 @@ begin
             de <= de_d; hsync <= hs_d; vsync <= vs_dly;
             if oy >= V_ACT_START and oy < V_ACT_START + V_ACT_H then act_row <= '1'; else act_row <= '0'; end if;
             if oy = V_ACT_START + V_ACT_H - 1 then last_row <= '1'; else last_row <= '0'; end if;
-            if de_d = '1' and blank_d = '0' and over_d = '0' then
+            if de_d = '1' and src_ok = '0' then
+                -- no console: eight colour bars, 90 pixels each
+                x_bar := to_integer(ox) - (H_ACT_START + 2);
+                if x_bar < 90 then rgb <= x"FFFFFF"; elsif x_bar < 180 then rgb <= x"FFFF00"; elsif x_bar < 270 then rgb <= x"00FFFF"; elsif x_bar < 360 then rgb <= x"00FF00";
+                elsif x_bar < 450 then rgb <= x"FF00FF"; elsif x_bar < 540 then rgb <= x"FF0000"; elsif x_bar < 630 then rgb <= x"0000FF"; else rgb <= x"000000"; end if;
+            elsif de_d = '1' and blank_d = '0' and over_d = '0' then
                 rgb <= q(8 downto 6) & q(8 downto 6) & q(8 downto 7) &
                        q(5 downto 3) & q(5 downto 3) & q(5 downto 4) &
                        q(2 downto 0) & q(2 downto 0) & q(2 downto 1);

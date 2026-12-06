@@ -44,6 +44,8 @@ run "HDMI transmitter equals hdl-util on the standard raster" pass env OSS_CAD="
 run "HDMI transmitter equals hdl-util at 910 on the board raster" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-hdmi-tx-compare2.sh
 run "whole core: a PSG note moves the sound output"   pass sh sim/run-cd-core-sim.sh "$WORK" psg
 run "same, channel never switched on (negative control)" fail env PSG_OFF=1 sh sim/run-cd-core-sim.sh "$WORK" psg
+run "scaler raster never stops (idle bars, console on/off/on)" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous.sh
+run "same, the scaler before this change (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous.sh sim/ref/pce_scaler_before_continuous.vhd
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD
