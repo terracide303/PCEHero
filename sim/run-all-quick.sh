@@ -46,6 +46,7 @@ run "whole core: a PSG note moves the sound output"   pass sh sim/run-cd-core-si
 run "same, channel never switched on (negative control)" fail env PSG_OFF=1 sh sim/run-cd-core-sim.sh "$WORK" psg
 run "scaler raster never stops (idle bars, console on/off/on)" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous.sh
 run "same, the scaler before this change (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous.sh sim/ref/pce_scaler_before_continuous.vhd
+run "same, without the re-align on a new line phase (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous.sh sim/ref/pce_scaler_without_phase_check.vhd
 run "second game does not read the first one's cache"      pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh rtl/p4/sim_rom_reload.sh
 run "same, adapter before the fix (negative control)"       fail env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" ADAPTER=sim/ref/pce_rom_sdram3_before_reload_fix.v sh rtl/p4/sim_rom_reload.sh
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
