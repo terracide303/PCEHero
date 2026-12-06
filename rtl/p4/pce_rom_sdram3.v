@@ -138,5 +138,8 @@ module pce_rom_sdram3 (
             n = n + 1'b1; sreq_a <= n2; sreq_t <= ~sreq_t;
         end
         o_n <= n; o_t0 <= t0; o_t1 <= t1;
+        // 2026-12-06: while an image is streamed in, whatever the cache holds or has in flight belongs to the PREVIOUS game and must not be used (the second game read the first game's
+        // cached bytes, e.g. at the reset vector: garble and a hang). Found by sim: rtl/p4/sim_rom_reload.sh.
+        if (stream_mode && st_loading) begin c_v <= 64'd0; o_n <= 2'd0; end
     end
 endmodule
