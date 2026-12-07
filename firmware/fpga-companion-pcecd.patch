@@ -42,7 +42,7 @@ diff -ruN a/src/rp2040/CMakeLists.txt b/src/rp2040/CMakeLists.txt
  )
 +
 +# PCEHero: the CD drive keeps its table of contents for at most 40 tracks (the RAM is tight, see firmware/pcecd/NOTICE.md)
-+target_compile_definitions(${PROJECT} PRIVATE PCECD_MAX_TRACKS=40)
++target_compile_definitions(${PROJECT} PRIVATE PCECD_MAX_TRACKS=99)
  
  string(APPEND CMAKE_C_FLAGS " -Os -fdata-sections -ffunction-sections -Wno-error=incompatible-pointer-types" )
  
