@@ -34,8 +34,11 @@ module rom_ram_sdram_wrap (
     // no CD RAM access while an image streams in, or before the SDRAM is up (the CPU is held in reset then anyway)
     reg rdy_m = 0, rdy_s = 0, ld_m = 0, ld_s = 0; always @(posedge clk_sys) begin rdy_m <= ready; rdy_s <= rdy_m; ld_m <= ld_done; ld_s <= ld_m; end
     wire [19:0] bs_addr; wire [15:0] bs_din, bs_dout; wire [1:0] bs_ds; wire bs_we, bs_req, bs_ack, bs_done;
-    pce_ram_sdram ramc (.clk_sys(clk_sys), .rstn(resetn), .enable(rdy_s & ld_s), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a(xr_a), .ext_do(xr_do),
-        .ext_di(xr_di), .ram_rdy(xr_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done));
+    // 2026-12-07: the CD RAM client is rtl/p8/pce_ram_sdram4.v (block-RAM cache, hits cost no wait; was pce_ram_sdram.v: every access waited ~9 clocks, code from CD RAM ran at ~63% speed)
+    wire [22:1] rv_addr_u; wire [15:0] rv_din_u; wire [1:0] rv_ds_u; wire rv_we_u, rv_req_u;
+    pce_ram_sdram4 #(.TAGB(5)) ramc (.clk_sys(clk_sys), .rstn(resetn), .enable(rdy_s & ld_s), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a({4'b1000, xr_a}), .ext_do(xr_do),
+        .ext_di(xr_di), .ram_rdy(xr_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done),
+        .rv_addr(rv_addr_u), .rv_din(rv_din_u), .rv_ds(rv_ds_u), .rv_we(rv_we_u), .rv_req(rv_req_u), .rv_ack(1'b0), .rv_dout(16'h0));
     sdram_snes #(.FREQ(85_714_000)) ctrl (
         .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_DQM(O_sdram_dqm), .SDRAM_BA(O_sdram_ba), .SDRAM_nCS(O_sdram_cs_n),
         .SDRAM_nWE(O_sdram_wen_n), .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n), .SDRAM_CKE(O_sdram_cke),

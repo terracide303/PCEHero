@@ -15,10 +15,15 @@ DEF="-DPCEHERO_BSRAM_4MB"
 case "$2" in cache|cachex) DEF="$DEF -DCACHE -DTMO=40000000000";; esac     # the cached client (rtl/p8/pce_ram_sdram3.v): the same test must PASS (gives up after 40 ms)                      # the cached RAM client (pce_ram_sdram3): the same test must PASS
 [ "$2" = exec ] && DEF="$DEF -DEXEC"                        # speed test: a loop copied into CD RAM and run from there, uncached client; prints the finish time
 [ "$2" = execc ] && DEF="$DEF -DEXEC -DCACHE"               # the same with the cached client
+[ "$2" = e2 ] && DEF="$DEF -DEXEC"                          # speed test 2 (a 1.2 KB code body run 16 times from CD RAM): uncached client
+[ "$2" = e2c ] && DEF="$DEF -DEXEC -DCACHE"                 # ... the 64-word cache client (pce_ram_sdram3)
+[ "$2" = e24 ] && DEF="$DEF -DEXEC -DCACHE4"                # ... the block-RAM cache client (pce_ram_sdram4)
+[ "$2" = exec4 ] && DEF="$DEF -DEXEC -DCACHE4"             # the same with the block-RAM cache client (pce_ram_sdram4)
+[ "$2" = cache4 ] && DEF="$DEF -DCACHE4 -DTMO=40000000000"    # the Arcade Card test with the block-RAM cache client: must PASS
 [ "$2" = trace ] && DEF="$DEF -DPCTRACE -DTMO=20000000000"          # where is the CPU every 0.5 ms (debugging)
 case "$2" in rvw[0-9]) DEF="$DEF -DRVW=${2#rvw} -DTMO=60000000000";; esac          # a hanging control gives up after 60 ms
 [ "$2" = overlap ] && DEF="-DTMO=60000000000"          # controller as it was (BSRAM at 3 MB, inside the RV window): must FAIL
-case "$2" in exec|execc) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec >/dev/null;; *) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce >/dev/null;; esac
+case "$2" in exec|execc|exec4) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec >/dev/null;; e2|e2c|e24) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec2 >/dev/null;; *) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce >/dev/null;; esac
 xxd -p -c1 ac.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
 for f in cd SCSI MSM5205; do cp "$W/tn/source/mister/cd/$f.vhd" .; done
@@ -33,5 +38,5 @@ t = open("core_p8.v").read()
 t = re.sub(r"^  reg (?:\[[^\]]+\] )?(?:\\\S+ |[A-Za-z_$][\w$.]*);$", lambda m: m.group(0)[:-1] + " = 0;", t, flags=re.M)
 open("core_p8.v", "w").write(t)
 PY
-iverilog -B "$OSS_CAD/lib/ivl" -g2012 $DEF -o tb.vvp "$HERE/tb_ac_sdram.v" core_p8.v "$REPO/rtl/p8/pce_ram_sdram2.v" "$REPO/rtl/p8/pce_ram_sdram3.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
+iverilog -B "$OSS_CAD/lib/ivl" -g2012 $DEF -o tb.vvp "$HERE/tb_ac_sdram.v" core_p8.v "$REPO/rtl/p8/pce_ram_sdram2.v" "$REPO/rtl/p8/pce_ram_sdram3.v" "$REPO/rtl/p8/pce_ram_sdram4.v" "$REPO/rtl/sdram/sdram_cl2_3ch.v" "$REPO/rtl/sdram/sdram_model.v"
 vvp -M "$OSS_CAD/lib/ivl" tb.vvp | grep -a -E "FAIL|PASS|lines:|cpu_a|stall:|finished at|first X|access "

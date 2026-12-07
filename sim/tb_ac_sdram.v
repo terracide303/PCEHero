@@ -33,7 +33,9 @@ module tb_ac_sdram;
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
         .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
         .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
-    `ifdef CACHE
+    `ifdef CACHE4
+    pce_ram_sdram4 #(.RV_WAIT(`RVW)) ramc (
+`elsif CACHE
     pce_ram_sdram3 #(.RV_WAIT(`RVW)) ramc (
 `else
     pce_ram_sdram2 #(.RV_WAIT(`RVW)) ramc (

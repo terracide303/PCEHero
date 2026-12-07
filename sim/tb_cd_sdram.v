@@ -32,8 +32,10 @@ module tb_cd_sdram;
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
         .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
         .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
-    pce_ram_sdram ramc (.clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a(xr_a), .ext_do(xr_do),
-        .ext_di(xr_di), .ram_rdy(xr_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done));
+    wire [22:1] rv_addr_u; wire [15:0] rv_din_u; wire [1:0] rv_ds_u; wire rv_we_u, rv_req_u;
+    pce_ram_sdram4 #(.TAGB(5)) ramc (.clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a({4'b1000, xr_a}), .ext_do(xr_do),
+        .ext_di(xr_di), .ram_rdy(xr_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done),
+        .rv_addr(rv_addr_u), .rv_din(rv_din_u), .rv_ds(rv_ds_u), .rv_we(rv_we_u), .rv_req(rv_req_u), .rv_ack(1'b0), .rv_dout(16'h0));
     sdram_snes #(.FREQ(85_714_000)) ctrl (
         .SDRAM_DQ(sd_dq), .SDRAM_A(sd_a), .SDRAM_DQM(sd_dqm), .SDRAM_BA(sd_ba), .SDRAM_nCS(sd_cs), .SDRAM_nWE(sd_we), .SDRAM_nRAS(sd_ras), .SDRAM_nCAS(sd_cas), .SDRAM_CKE(sd_cke),
         .clk(clk), .mclk(1'b0), .clkref(1'b0), .resetn(reset_n),

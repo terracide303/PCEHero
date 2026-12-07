@@ -38,6 +38,34 @@ def cdcheck(res, xor):
     l = uid(); k = uid(); stz(0x2010 + res); op(0xA2, 0x00)
     label(l); op(0xBD, 0x00, 0x40); sta(0x2030); op(0x8A, 0x49, xor); op(0xCD, 0x30, 0x20); br(0xD0, k); op(0xEE, 0x10 + res, 0x20); label(k); op(0xE8, 0xE0, 0xFF); br(0xD0, l)
 
+EXEC2 = "--exec2" in sys.argv                                    # speed test 2: a 1.2 KB code body (more than the old 128-byte cache holds) is copied into CD RAM and run 16 times from there
+if EXEC2:
+    body = 1200
+    code = bytes([0xA0, 0x10, 0x20, 0x10, 0x40, 0x88, 0xD0, 0xFA, 0x60] + [0xEA] * 7 + [0xEA] * body + [0x60])      # LDY #16; JSR $4010; DEY; BNE; RTS ... $4010: NOP x1200; RTS
+    op(0x78, 0xD4, 0xD8, 0xA9, 0xFF, 0x53, 0x01, 0xA9, 0xF8, 0x53, 0x02, 0xA2, 0xFF, 0x9A)
+    op(0x03, 0x05, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x00, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x02)
+    stz(0x2011)
+    op(0xA9, 0x80, 0x53, 0x04)                                  # MPR2 = CD RAM page at $4000
+    TBL = 0x1800
+    pages = (len(code) + 255) // 256
+    for k in range(pages):                                      # copy page k: LDX #0; l: LDA tbl+256k,X; STA $4000+256k,X; INX; BNE l
+        op(0xA2, 0x00); label("cp%d" % k)
+        op(0xBD, (BASE + TBL + 256 * k) & 255, ((BASE + TBL + 256 * k) >> 8) & 255)
+        op(0x9D, 0x00, 0x40 + k, 0xE8); br(0xD0, "cp%d" % k)
+    op(0x20, 0x00, 0x40)                                        # JSR $4000
+    lda_i(0xAA); sta(0x2010)
+    label("res")
+    for src in [0x2010] + [0x2011] * 31:
+        lda(src); sta(0x0002); stz(0x0003)
+    label("end"); br(0x80, "end")
+    for pos, nm in fix:
+        c[pos] = (labels[nm] - (pos + 1)) & 255
+    assert len(c) < TBL, "program overlaps the code table"
+    rom[0:len(c)] = bytes(c); rom[TBL:TBL + len(code)] = code
+    rom[0x1FE0:0x1FE1] = bytes([0x40]); rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xFFE0, 0xFFE0, 0xFFE0, 0xFFE0, 0xE000)
+    out = [a for a in sys.argv[1:] if not a.startswith("--")]
+    open(out[0] if out else "pcehero-acexec2.pce", "wb").write(rom); print("exec2 rom", len(c), "bytes"); sys.exit(0)
+
 EXEC = "--exec" in sys.argv                                     # speed test: copy a 14-byte loop into CD RAM, run it from there (8 x 256 iterations), report $AA in word 0
 if EXEC:
     code = bytes([0xA0, 0x08, 0xA2, 0x00, 0xE8, 0xEA, 0xEA, 0xEA, 0xD0, 0xFA, 0x88, 0xD0, 0xF5, 0x60])   # LDY #8; outer: LDX #0; inner: INX NOP NOP NOP BNE inner; DEY; BNE outer; RTS

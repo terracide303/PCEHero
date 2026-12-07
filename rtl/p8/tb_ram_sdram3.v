@@ -13,9 +13,12 @@ module tb_ram_sdram3 #(parameter N = 6000);
     wire [22:1] rv_addr; wire [15:0] rv_din, rv_dout; wire [1:0] rv_ds; wire rv_we, rv_req, rv_ack;
 `ifdef CLIENT2
     pce_ram_sdram2 dut (
+`elsif CLIENT4
+    pce_ram_sdram4 dut (
 `else
     pce_ram_sdram3 dut (
-`endif.clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(cpu_ce), .ext_ce(ext_ce), .ext_rd(ext_rd), .ext_wr(ext_wr), .ext_a(ext_a), .ext_do(ext_do),
+`endif
+       .clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(cpu_ce), .ext_ce(ext_ce), .ext_rd(ext_rd), .ext_wr(ext_wr), .ext_a(ext_a), .ext_do(ext_do),
         .ext_di(ext_di), .ram_rdy(ram_rdy), .clk(clk), .bs_addr(bs_addr), .bs_din(bs_din), .bs_ds(bs_ds), .bs_we(bs_we), .bs_req(bs_req), .bs_ack(bs_ack), .bs_dout(bs_dout), .bs_done(bs_done),
         .rv_addr(rv_addr), .rv_din(rv_din), .rv_ds(rv_ds), .rv_we(rv_we), .rv_req(rv_req), .rv_ack(rv_ack), .rv_dout(rv_dout));
     sdram_snes #(.FREQ(85_714_000)) ctrl (
