@@ -28,6 +28,7 @@ module pcehero_p6_top (
     pll_p4 pll (.clkin(clk50), .clkout0(clk_x5), .clkout1(clk_sys), .clkout2(clk_pix), .clkout3(clk_sd), .locked(locked));
 
     wire menu_ac, menu_scan;
+    wire [23:0] c_rgb; wire c_de, c_hs, c_vs, c_kphase, c_kuse; wire [8:0] c_kprev, c_kown, c_knext;
     wire resetn = locked & s0_n;
 
     // ---- companion: SD card, menu, pads ----
@@ -95,15 +96,16 @@ module pcehero_p6_top (
     // ---- core, picture ----
     wire [23:0] px_rgb, mx_rgb; wire px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs, px_row, px_last;
     pcehero_p6_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(locked), .hold(hold), .led(led), .uart_tx(uart_tx),
-                          .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs), .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(joy_in),
+                          .px_rgb(c_rgb), .px_de(c_de), .px_hs(c_hs), .px_vs(c_vs), .px_row(px_row), .px_last(px_last), .px_kprev(c_kprev), .px_kown(c_kown), .px_knext(c_knext), .px_kphase(c_kphase), .px_kuse(c_kuse), .crt_en(menu_scan), .joy_out(joy_out), .joy_in(joy_in),
                           .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]),
                           .cd_en(cd_on), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
                           .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
                           .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
-    // CRT scanlines (menu toggle): every second output line is dimmed; rtl/video/pce_scanlines.v
-    wire [23:0] sl_rgb;
-    pce_scanlines scan (.clk_pixel(clk_pix), .en(menu_scan), .rgb_i(px_rgb), .de_i(px_de), .vsync_i(px_vs), .rgb_o(sl_rgb));
-    pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(sl_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
+    // CRT-Lite beam kernel behind the scaler (menu toggle "CRT scanlines"): rtl/video/pce_crtlite_out.v, kernel crt_lite_px.v (vendored from PCEHeroTN / CRTLiteTN)
+    
+    pce_crtlite_out crtlite (.clk_pixel(clk_pix), .rgb_i(c_rgb), .de_i(c_de), .hs_i(c_hs), .vs_i(c_vs), .k_prev(c_kprev), .k_own(c_kown), .k_next(c_knext), .k_phase(c_kphase), .k_use(c_kuse),
+                             .rgb_o(px_rgb), .de_o(px_de), .hs_o(px_hs), .vs_o(px_vs));
+    pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     // ---- sound: PSG + CD-DA + ADPCM mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)
     wire [15:0] au_l, au_r; wire au_tick, au_clk;

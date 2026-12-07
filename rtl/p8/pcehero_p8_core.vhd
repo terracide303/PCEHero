@@ -39,6 +39,9 @@ entity pcehero_p8_core is
         px_rgb   : out std_logic_vector(23 downto 0);   -- the scaler's picture, 720 x 480 raster at clk_pix
         px_de, px_hs, px_vs : out std_logic;
         px_row, px_last : out std_logic;                -- from the scaler: picture line, last picture line
+        px_kprev, px_kown, px_knext : out std_logic_vector(8 downto 0);   -- CRT-Lite taps (pce_scaler_crt), registered with px_rgb; pce_crtlite_out.v turns them into the picture
+        px_kphase, px_kuse : out std_logic;
+        crt_en   : in  std_logic := '0';                -- CRT-Lite on (menu toggle)
         joy_out  : out std_logic_vector(1 downto 0);    -- to joypad.v
         joy_in   : in  std_logic_vector(3 downto 0);
         rom_rd   : out std_logic;                       -- ROM interface to the SDRAM adapter
@@ -138,9 +141,11 @@ architecture rtl of pcehero_p8_core is
 
 begin
 
-    u_scaler : entity work.pce_scaler
+    u_scaler : entity work.pce_scaler_crt
         port map (clk_sys => clk, ce => v_ce, r => v_r, g => v_g, b => v_b, vs => v_vs, hbl => v_hbl, vbl => v_vbl, dcc => v_dcc,
-                  clk_pixel => clk_pix, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs, act_row => px_row, last_row => px_last);
+                  clk_pixel => clk_pix, rgb => px_rgb, de => px_de, hsync => px_hs, vsync => px_vs, act_row => px_row, last_row => px_last,
+                  crt_en => crt_en, k_prev => px_kprev, k_own => px_kown, k_next => px_knext, k_phase => px_kphase, k_use => px_kuse,
+                  dbg_wr_dot => open, dbg_dot => open, dbg_in_win => open);
 
 
     -- Reset: held until the PLL is locked and the counter has run out; the button restarts it.

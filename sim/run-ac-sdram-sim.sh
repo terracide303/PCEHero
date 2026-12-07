@@ -30,11 +30,11 @@ case "$2" in exec|execc|exec4) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce 
 xxd -p -c1 ac.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
 for f in cd SCSI MSM5205; do cp "$W/tn/source/mister/cd/$f.vhd" .; done
-cp "$REPO/rtl/video/pce_scaler.vhd" "$REPO/rtl/p8/pcehero_p8_core.vhd" .
+cp "$REPO/rtl/video/pce_scaler_crt.vhd" "$REPO/rtl/p8/pcehero_p8_core.vhd" .
 sv2v "$W/tn/source/mister/arcade.sv" -w arcade.v
 CDF="cd_spi.vhd sc_fifo_fwft.vhd dc_fifo_fwft.vhd SCSI_FIFO.vhd CDDA_FIFO.vhd CDSUBC_FIFO.vhd MSM5205.vhd SCSI.vhd cd.vhd"
 LIST=$(cat "$W/core.files" | sed "s# src/core/cd_stub.vhd# CDFILES#" | sed "s#CDFILES#$CDF#" | sed "s#src/#$W/src/#g")
-yosys -q -m ghdl -p "read_verilog -sv arcade.v; ghdl --std=08 -frelaxed -fsynopsys -gUART_DIV=8 -gRST_BITS=4 $LIST pce_scaler.vhd pcehero_p8_core.vhd -e pcehero_p8_core; proc; opt_clean; write_verilog -noattr core_p8.v" 2>&1 | grep -i "error" || true
+yosys -q -m ghdl -p "read_verilog -sv arcade.v; ghdl --std=08 -frelaxed -fsynopsys -gUART_DIV=8 -gRST_BITS=4 $LIST pce_scaler_crt.vhd pcehero_p8_core.vhd -e pcehero_p8_core; proc; opt_clean; write_verilog -noattr core_p8.v" 2>&1 | grep -i "error" || true
 python3 -I - <<'PY'
 import re
 t = open("core_p8.v").read()
