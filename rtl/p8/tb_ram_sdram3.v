@@ -35,7 +35,11 @@ module tb_ram_sdram3 #(parameter N = 6000);
     sdram_model #(.BANK_BITS(1)) sdram (.clk(~clk), .cke(sd_cke), .cs_n(sd_cs), .ras_n(sd_ras), .cas_n(sd_cas), .we_n(sd_we), .ba(sd_ba), .addr(sd_a), .dqm(sd_dqm), .dq(sd_dq));
 
     // CPU model
-    reg [7:0] gold [0:4194303]; reg known [0:4194303]; integer i, errs = 0, checked = 0, cycles = 0, reads = 0, writes = 0, stalls = 0; integer seed = 7;
+    reg [7:0] gold [0:4194303]; reg known [0:4194303]; integer i, errs = 0, checked = 0, cycles = 0, reads = 0, writes = 0, stalls = 0; `ifdef SEEDV
+    integer seed = `SEEDV;
+`else
+    integer seed = 7;
+`endif
     integer n6 = 0; reg [21:0] a, prev_a; reg [7:0] d; reg wr_next; reg rmw_second = 0; reg [21:0] rmw_a; integer mode, sel;
     reg phase = 0;      // 0: a cycle is being presented (waiting for the clock enable), 1: idle
     integer k;

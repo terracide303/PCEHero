@@ -38,6 +38,45 @@ def cdcheck(res, xor):
     l = uid(); k = uid(); stz(0x2010 + res); op(0xA2, 0x00)
     label(l); op(0xBD, 0x00, 0x40); sta(0x2030); op(0x8A, 0x49, xor); op(0xCD, 0x30, 0x20); br(0xD0, k); op(0xEE, 0x10 + res, 0x20); label(k); op(0xE8, 0xE0, 0xFF); br(0xD0, l)
 
+TII = "--tii" in sys.argv                                        # block-copy test: TII from ROM into CD RAM (cold, then over cached data), CD RAM to CD RAM, each read back and compared against the ROM with (zp),Y reads
+if TII:
+    import random
+    rnd = random.Random(12345)
+    A = bytes(rnd.randrange(256) for _ in range(0x800)); B = bytes(rnd.randrange(256) for _ in range(0x800))
+    OFA, OFB = 0x400, 0xC00
+    absfix = []
+    def jmp(nm): op(0x4C, 0, 0); absfix.append((len(c) - 2, nm))
+    def tii(src, dst, ln): op(0x73, src & 255, src >> 8, dst & 255, dst >> 8, ln & 255, ln >> 8)
+    def verify(code, cd, rom, pages):                           # compare CD RAM [cd..] with ROM [rom..]: ($20) = cd, ($22) = rom
+        k = uid(); f = uid(); ok = uid()
+        lda_i(cd & 255); op(0x85, 0x20); lda_i(cd >> 8); op(0x85, 0x21); lda_i(rom & 255); op(0x85, 0x22); lda_i(rom >> 8); op(0x85, 0x23)
+        op(0xA2, pages); label(k + "o"); op(0xA0, 0x00); label(k)
+        op(0xB1, 0x20, 0xD1, 0x22); br(0xD0, f); op(0xC8); br(0xD0, k); op(0xE6, 0x21, 0xE6, 0x23, 0xCA); br(0xD0, k + "o"); br(0x80, ok)
+        label(f); lda_i(code); sta(0x2011); jmp("res"); label(ok)
+    op(0x78, 0xD4, 0xD8, 0xA9, 0xFF, 0x53, 0x01, 0xA9, 0xF8, 0x53, 0x02, 0xA2, 0xFF, 0x9A)
+    op(0x03, 0x05, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x00, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x02)
+    stz(0x2010); stz(0x2011)
+    op(0xA9, 0x80, 0x53, 0x04)                                  # MPR2 = CD RAM page at $4000
+    tii(BASE + OFA, 0x4000, 0x800); verify(1, 0x4000, BASE + OFA, 8)       # 1. cold copy, read back
+    tii(BASE + OFB, 0x4000, 0x800); verify(2, 0x4000, BASE + OFB, 8)       # 2. copy over data that is cached now, read back
+    tii(0x4000, 0x4800, 0x800); verify(3, 0x4800, BASE + OFB, 8)           # 3. CD RAM to CD RAM, read back
+    verify(4, 0x4000, BASE + OFB, 8)                                       # 4. the source again (after the copy's reads)
+    tii(BASE + OFA, 0x4400, 0x100); verify(5, 0x4400, BASE + OFA, 1); verify(6, 0x4500, BASE + OFB + 0x500, 3)   # 5. a short copy into the middle, the rest untouched
+    lda_i(0xAA); sta(0x2010)
+    label("res")
+    for src in [0x2010] + [0x2011] * 31:
+        lda(src); sta(0x0002); stz(0x0003)
+    label("end"); br(0x80, "end")
+    for pos, nm in fix:
+        c[pos] = (labels[nm] - (pos + 1)) & 255
+    for pos, nm in absfix:
+        c[pos:pos + 2] = struct.pack("<H", BASE + labels[nm])
+    assert len(c) < OFA, "program overlaps the data"
+    rom[0:len(c)] = bytes(c); rom[OFA:OFA + 0x800] = A; rom[OFB:OFB + 0x800] = B
+    rom[0x1FE0:0x1FE1] = bytes([0x40]); rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xFFE0, 0xFFE0, 0xFFE0, 0xFFE0, 0xE000)
+    out = [a for a in sys.argv[1:] if not a.startswith("--")]
+    open(out[0] if out else "pcehero-actii.pce", "wb").write(rom); print("tii rom", len(c), "bytes"); sys.exit(0)
+
 EXEC2 = "--exec2" in sys.argv                                    # speed test 2: a 1.2 KB code body (more than the old 128-byte cache holds) is copied into CD RAM and run 16 times from there
 if EXEC2:
     body = 1200

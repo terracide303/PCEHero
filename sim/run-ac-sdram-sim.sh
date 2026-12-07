@@ -18,12 +18,15 @@ case "$2" in cache|cachex) DEF="$DEF -DCACHE -DTMO=40000000000";; esac     # the
 [ "$2" = e2 ] && DEF="$DEF -DEXEC"                          # speed test 2 (a 1.2 KB code body run 16 times from CD RAM): uncached client
 [ "$2" = e2c ] && DEF="$DEF -DEXEC -DCACHE"                 # ... the 64-word cache client (pce_ram_sdram3)
 [ "$2" = e24 ] && DEF="$DEF -DEXEC -DCACHE4"                # ... the block-RAM cache client (pce_ram_sdram4)
+[ "$2" = t3 ] && DEF="$DEF -DEXEC"                          # block-copy test (TII into CD RAM, read back): uncached client
+[ "$2" = t3c ] && DEF="$DEF -DEXEC -DCACHE"                 # ... the 64-word cache client
+[ "$2" = t34 ] && DEF="$DEF -DEXEC -DCACHE4"                # ... the block-RAM cache client
 [ "$2" = exec4 ] && DEF="$DEF -DEXEC -DCACHE4"             # the same with the block-RAM cache client (pce_ram_sdram4)
 [ "$2" = cache4 ] && DEF="$DEF -DCACHE4 -DTMO=40000000000"    # the Arcade Card test with the block-RAM cache client: must PASS
 [ "$2" = trace ] && DEF="$DEF -DPCTRACE -DTMO=20000000000"          # where is the CPU every 0.5 ms (debugging)
 case "$2" in rvw[0-9]) DEF="$DEF -DRVW=${2#rvw} -DTMO=60000000000";; esac          # a hanging control gives up after 60 ms
 [ "$2" = overlap ] && DEF="-DTMO=60000000000"          # controller as it was (BSRAM at 3 MB, inside the RV window): must FAIL
-case "$2" in exec|execc|exec4) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec >/dev/null;; e2|e2c|e24) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec2 >/dev/null;; *) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce >/dev/null;; esac
+case "$2" in exec|execc|exec4) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec >/dev/null;; t3|t3c|t34) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --tii >/dev/null;; e2|e2c|e24) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce --exec2 >/dev/null;; *) python3 -I "$HERE/testrom/make_ac_rom.py" ac.pce >/dev/null;; esac
 xxd -p -c1 ac.pce > rom.hex
 for f in sc_fifo_fwft dc_fifo_fwft SCSI_FIFO CDDA_FIFO CDSUBC_FIFO cd_spi; do cp "$REPO/rtl/cd/$f.vhd" .; done
 for f in cd SCSI MSM5205; do cp "$W/tn/source/mister/cd/$f.vhd" .; done

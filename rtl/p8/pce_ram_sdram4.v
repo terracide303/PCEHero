@@ -11,6 +11,7 @@
 //   * prefetch: after a read in sequence (this word or the one after the previous read) the next word is looked up through the same block RAM port and fetched when it is not cached.
 //   * write: write-through and POSTED: when the engine is idle the write is handed to it and the CPU goes on at once (ram_rdy high); when the engine is busy (a miss fill or a prefetch) the CPU waits
 //     for it first. The cached word is updated byte-wise on a hit (no allocate on a miss). Only one request is in flight, so nothing overtakes anything.
+//   * a prefetch look-up never starts in the clock of cpu_ce: it would take the read port in the first clock of the NEXT access and the CPU would get the neighbouring word's data (found by the random bench).
 //   * after any write into the cache memories the read port is not trusted for 2 clocks (settle), because a read in the same clock returns the old content.
 // Same ports as pce_ram_sdram3 (22-bit byte address: bit 21 = CD RAM / BSRAM window, else card RAM / RV window).
 module pce_ram_sdram4 #(parameter RV_WAIT = 4, parameter IDXB = 12, parameter TAGB = 9) (
@@ -80,17 +81,26 @@ module pce_ram_sdram4 #(parameter RV_WAIT = 4, parameter IDXB = 12, parameter TA
     reg         got = 0, miss = 0, issued = 0, wr_ok = 0, pfc = 0, pf_sel = 0, pfv = 0; reg [7:0] di_q = 0; reg [1:0] settle = 0;
     wire [20:0] acc_wa = acc_a[21:1];
     wire [TAGB-1:0] acc_tag = acc_wa[IDXB+TAGB-1:IDXB];
-    wire        hit_d  = q_t[TAGB] & (q_t[TAGB-1:0] == acc_tag);          // valid in the clock lk and while the read port still looks at the access's address (and nothing was written)
+`ifdef PCEHERO_NOCACHE
+    wire        hit_d  = 1'b0;                                               // debug build: no hits
+`else
+    wire        hit_d  = q_t[TAGB] & (q_t[TAGB-1:0] == acc_tag);
+`endif          // valid in the clock lk and while the read port still looks at the access's address (and nothing was written)
     wire [20:0] n1     = last_w1;
     wire [TAGB-1:0] n1_tag = n1[IDXB+TAGB-1:IDXB];
     wire        n1_hit = q_t[TAGB] & (q_t[TAGB-1:0] == n1_tag);           // valid in the clock pfv
     wire        n1_ok  = (last_w1[20] == last_w[20]);
     always @* r_wa = pf_sel ? n1 : (acc_act ? acc_wa : ext_a[21:1]);
     // the CPU's wait: reads wait for data, writes wait until the engine has taken them; the first clock of an access counts as ready (the CPU samples WAIT_N 5 clocks later)
-    assign ram_rdy = ~access | ~acc_act | (acc_rd ? (got | (lk & hit_d)) : wr_ok);
+    assign ram_rdy = ~access | ~acc_act | (acc_rd ? got : wr_ok);                  // registers only: no path from the block RAM into the CPU's wait line
     assign ext_di  = di_q;
     wire        eng_idle = (st == S_IDLE);
-    wire        rd_ready_for_pf = acc_act & acc_rd & got & seq & ~pfc & eng_idle & (settle == 0) & n1_ok & enable & ~pf_sel & ~pfv;
+    `ifdef PCEHERO_NOCACHE
+    wire        pf_off = 1'b1;
+`else
+    wire        pf_off = 1'b0;
+`endif
+    wire        rd_ready_for_pf = ~pf_off & ~cpu_ce & acc_act & acc_rd & got & seq & ~pfc & eng_idle & (settle == 0) & n1_ok & enable & ~pf_sel & ~pfv;
     always @(posedge clk_sys or negedge rstn) begin
         if (!rstn) begin st <= S_IDLE; got <= 0; miss <= 0; issued <= 0; wr_ok <= 0; pfc <= 0; pf_sel <= 0; pfv <= 0; settle <= 0; dem <= 0; w_lo <= 0; w_hi <= 0; w_tg <= 0; end
         else begin
@@ -112,8 +122,11 @@ module pce_ram_sdram4 #(parameter RV_WAIT = 4, parameter IDXB = 12, parameter TA
                 S_IDLE: begin
                     if (acc_act && acc_wr && !wr_ok && settle == 0 && enable && !pf_sel && !pfv) begin
                         // a write: hand it to the engine and go on; the read port looks at the access's address (nothing was written for 2 clocks, no prefetch look-up now)
-                        req_a <= acc_a; req_d <= acc_d; req_we <= 1; req_t <= ~req_t; st <= S_WR; wr_ok <= 1;
-                        if (q_t[TAGB] && q_t[TAGB-1:0] == acc_tag) begin       // cached: update the byte in the cache too
+                        req_a <= acc_a; req_d <= acc_d; req_we <= 1; req_t <= ~req_t; st <= S_WR;
+`ifndef PCEHERO_NOPOST
+                        wr_ok <= 1;
+`endif
+                        if (!pf_off && q_t[TAGB] && q_t[TAGB-1:0] == acc_tag) begin       // cached: update the byte in the cache too
                             w_idx <= acc_wa[IDXB-1:0]; w_lo <= ~acc_a[0]; w_hi <= acc_a[0]; w_dlo <= acc_d; w_dhi <= acc_d; settle <= 2'd2;
                         end
                     end else if (acc_act && acc_rd && miss && !got && !issued && enable) begin
@@ -130,7 +143,11 @@ module pce_ram_sdram4 #(parameter RV_WAIT = 4, parameter IDXB = 12, parameter TA
                           if (dem) begin di_q <= acc_a[0] ? hold_w[15:8] : hold_w[7:0]; got <= 1; end
                           st <= S_IDLE;
                       end
-                S_WR: if (dn_s != dn_seen) begin dn_seen <= dn_s; st <= S_IDLE; end
+                S_WR: if (dn_s != dn_seen) begin dn_seen <= dn_s; st <= S_IDLE;
+`ifdef PCEHERO_NOPOST
+                          wr_ok <= 1;
+`endif
+                      end
                 default: st <= S_IDLE;
             endcase
         end

@@ -49,6 +49,8 @@ run "same, the scaler before this change (negative control)" fail env OSS_CAD="$
 run "same, without the re-align on a new line phase (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous.sh sim/ref/pce_scaler_without_phase_check.vhd
 run "second game does not read the first one's cache"      pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh rtl/p4/sim_rom_reload.sh
 run "same, adapter before the fix (negative control)"       fail env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" ADAPTER=sim/ref/pce_rom_sdram3_before_reload_fix.v sh rtl/p4/sim_rom_reload.sh
+run "CD RAM block-RAM cache client: random bench, 4 runs"     pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh sim/run-ram4-bench.sh
+run "same, client with the prefetch race (negative control)"  fail env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh sim/run-ram4-bench.sh sim/ref/pce_ram_sdram4_prefetch_race.v
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD
