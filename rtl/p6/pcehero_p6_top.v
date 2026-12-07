@@ -34,12 +34,19 @@ module pcehero_p6_top (
     wire [11:0] joy1, joy2; wire system_reset;
     wire        osd_enable; wire [14:0] osd_color; wire [7:0] osd_x, osd_y;
     wire cd_strobe, cd_start, cd_int; wire [7:0] cd_to, cd_from;
+// The MCU's interrupt line carries no CD requests (the firmware polls the CD link every millisecond anyway). With them on, the menu button was dead as soon as the System Card
+    // ran (board test 2026-12-07); with them off, Rondo of Blood boots and the menu works. Build with -DPCEHERO_CDIRQ (VDEF env) to get the old behaviour back.
+`ifdef PCEHERO_CDIRQ
+    wire cd_int_mcu = cd_int;
+`else
+    wire cd_int_mcu = 1'b0;
+`endif
     pce_companion companion (
         .clk(clk_sys), .resetn(resetn),
         .sd_clk(sdclk), .sd_cmd(sdcmd), .sd_dat(sddat),
         .mcu_din(mcu_din), .mcu_dout(mcu_dout), .mcu_clk(mcu_clk), .mcu_ss(mcu_ss), .mcu_intn(mcu_intn), .mcu_spare(1'b0),
         .osd_clk(clk_pix), .osd_enable(osd_enable), .osd_x(osd_x), .osd_y(osd_y), .osd_color(osd_color),
-        .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_data_to_cd(cd_to), .cd_data_from_cd(cd_from), .cd_int(cd_int),
+        .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_data_to_cd(cd_to), .cd_data_from_cd(cd_from), .cd_int(cd_int_mcu),
         .buttons({~s1_n, ~s0_n}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
         .dout(st_data), .dout_valid(st_valid), .loading(st_loading), .rom_bytes(rom_bytes), .loaded(st_loaded));
 
