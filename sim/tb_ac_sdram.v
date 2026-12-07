@@ -31,7 +31,7 @@ module tb_ac_sdram;
     pcehero_p8_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(1'b1), .hold(hold), .led(led), .uart_tx(uart_tx), .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs),
         .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(4'hF), .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(1'b1), .rom_sz(8'h04),
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
-        .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
+        .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu), .ac_menu(1'b0),
         .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
     `ifdef CACHE4
     pce_ram_sdram4 #(.RV_WAIT(`RVW)) ramc (

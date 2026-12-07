@@ -20,6 +20,8 @@ module sysctrl (
 
   output 	    system_reset,
   output reg	    system_buttons_order,
+  output reg	    menu_ac,                // OSD toggle "Arcade Card" (variable A)
+  output reg	    menu_scan,              // OSD toggle "CRT scanlines" (variable L)
 		
   input [1:0]	    buttons, // S0 and S1 buttons on Tang Nano 20k
 
@@ -72,6 +74,8 @@ always @(posedge clk) begin
 
       main_reset <= 1'b1;
       system_buttons_order <= 1'b1;   // default YX/BA
+      menu_ac <= 1'b0;
+      menu_scan <= 1'b0;
 
       buttons_irq_enable <= 1'b1;  // allow buttons irq
       int_ack <= 8'h00;
@@ -141,6 +145,8 @@ always @(posedge clk) begin
                    // Value "R": reset(1) or run(0)
                    if(id == "R") main_reset <= data_in[0];
                    if(id == "S") system_buttons_order <= data_in[0];
+                   if(id == "A") menu_ac <= data_in[0];
+                   if(id == "L") menu_scan <= data_in[0];
                 end
             end
 

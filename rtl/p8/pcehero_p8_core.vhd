@@ -59,6 +59,7 @@ entity pcehero_p8_core is
         cd_to    : in  std_logic_vector(7 downto 0);
         cd_from  : out std_logic_vector(7 downto 0);
         cd_int   : out std_logic;
+        ac_menu   : in  std_logic := '0';               -- the OSD toggle "Arcade Card": ORed with the MCU's ENABLE bit 1
         cd_en_mcu : out std_logic;                      -- the MCU's CD-unit-on flag (cd_spi command 4)
         -- sound (16-bit signed, at the core's own rates; no mixer or output stage yet)
         cdda_l, cdda_r, adpcm_o, psg_l, psg_r : out signed(15 downto 0)
@@ -172,7 +173,7 @@ begin
             JOY_OUT => joy_out, JOY_IN => joy_in,
             CD_EN => cd_en, EXT_RAM_A => ext_ram_a, EXT_RAM_DO => xr_do,
             EXT_RAM_DI => xr_di, EXT_RAM_CE => ext_ram_ce, EXT_RAM_RD => ext_ram_rd,
-            EXT_RAM_WR => ext_ram_wr, EXT_RAM_CPU_CE => xr_cpu_ce, AC_EN => ac_en_s,
+            EXT_RAM_WR => ext_ram_wr, EXT_RAM_CPU_CE => xr_cpu_ce, AC_EN => (ac_en_s or ac_menu),
             ADRAM_A => adram_a, ADRAM_DI => adram_di, ADRAM_DO => x"0",
             ADRAM_WE => adram_we, ADRAM_RD => adram_rd,
             CD_STAT => cdl_stat, CD_MSG => cdl_msg, CD_STAT_GET => cdl_stat_get,

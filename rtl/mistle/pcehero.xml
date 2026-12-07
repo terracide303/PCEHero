@@ -24,6 +24,8 @@
   <menu label="PC Engine">
     <fileselector label="HuCard / System Card" ext="pce" index="0" action="hide"/>
     <fileselector label="CD-ROM (.cue)" ext="cue" index="7" action="reset_hide"/>
+    <toggle label="Arcade Card" id="A" default="0"/>
+    <toggle label="CRT scanlines" id="L" default="0"/>
     <button label="Reset" action="reset_hide"/>
   </menu>
 </config>

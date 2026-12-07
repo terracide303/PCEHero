@@ -54,6 +54,7 @@ module pce_companion (
     output [11:0] joy2_btns,
 
     output	  system_reset,
+    output	  menu_ac, menu_scan,      // OSD toggles: Arcade Card, CRT scanlines
 `endif
 
     // CD drive link (SPI target 5): the byte interface for rtl/cd/cd_spi.vhd, and its interrupt
@@ -206,6 +207,7 @@ sysctrl sysctrl (
         // values controlled by the OSD
         .system_reset(system_reset),
 	.system_buttons_order(system_buttons_order),
+        .menu_ac(menu_ac), .menu_scan(menu_scan),
 
         .int_out_n(mcu_intn),
         .int_in( { 3'b000, cd_int, sdc_int, 3'b000 }),

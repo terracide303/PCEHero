@@ -8,7 +8,7 @@ export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
 cd "$W"; mkdir -p p8 hdmi cd
 cp "$HERE"/pcehero_p8_core.vhd "$HERE"/pcehero_p8_top.v "$HERE"/rom_ram_sdram_wrap8.v "$HERE"/pce_ram_sdram2.v "$HERE"/pce_ram_sdram3.v "$HERE"/pce_ram_sdram4.v "$HERE"/p8.lpf p8/
 cp "$REPO"/rtl/p4/pll_p4.v "$REPO"/rtl/p4/pce_rom_sdram3.v "$REPO"/rtl/sdram/sdram_cl2_3ch.v p8/
-cp "$REPO"/rtl/p7/pce_audio_mix.v p8/; cp "$REPO"/rtl/video/pce_scaler.vhd "$REPO"/rtl/video/pce_osd_mix.v "$REPO"/rtl/input/joypad.v "$REPO"/rtl/input/pce_pads.v p8/
+cp "$REPO"/rtl/p7/pce_audio_mix.v p8/; cp "$REPO"/rtl/video/pce_scaler.vhd "$REPO"/rtl/video/pce_osd_mix.v "$REPO"/rtl/video/pce_scanlines.v "$REPO"/rtl/input/joypad.v "$REPO"/rtl/input/pce_pads.v p8/
 cp "$REPO"/rtl/mistle/*.v "$REPO"/rtl/mistle/pcehero_menu.hex p8/; cp "$REPO"/rtl/hdmi/*.sv hdmi/
 # the CD block: MiSTer's (read from the core checkout), with this repo's generic FIFOs in place of the Altera ones
 for f in cd SCSI MSM5205; do cp tn/source/mister/cd/$f.vhd cd/; done
@@ -18,7 +18,7 @@ sv2v tn/source/mister/arcade.sv -w p8/arcade.v        # MiSTer's Arcade Card (Sy
 CDF="cd/sc_fifo_fwft.vhd cd/dc_fifo_fwft.vhd cd/SCSI_FIFO.vhd cd/CDDA_FIFO.vhd cd/CDSUBC_FIFO.vhd cd/MSM5205.vhd cd/SCSI.vhd cd/cd.vhd"
 CORE=$(cat core.files | sed "s# src/core/cd_stub.vhd# $CDF#")
 cp p8/pcehero_menu.hex .
-yosys -m ghdl -p "read_verilog -sv -DLATTICE -DPCEHERO_BSRAM_4MB $VDEF p8/arcade.v p8/sector_dpram.v p8/pll_p4.v p8/dvi_tx_sv2v.v p8/sdram_cl2_3ch.v p8/pce_rom_sdram3.v p8/pce_ram_sdram2.v p8/pce_ram_sdram4.v p8/rom_ram_sdram_wrap8.v p8/mcu_spi.v p8/sysctrl.v p8/hid.v p8/osd_u8g2.v p8/sd_card.v p8/sd_rw.v p8/sdcmd_ctrl.v p8/pce_companion.v p8/pce_osd_mix.v p8/pce_audio_mix.v p8/joypad.v p8/pce_pads.v p8/pcehero_p8_top.v; ghdl --std=08 -frelaxed -fsynopsys $CORE cd/cd_spi.vhd p8/pce_scaler.vhd p8/pcehero_p8_core.vhd -e pcehero_p8_core; $YOSYS_EXTRA synth_ecp5 -top pcehero_p8_top -json p8/p8.json; stat" > p8/synth.log 2>p8/synth.err || { tail -20 p8/synth.err p8/synth.log; exit 1; }
+yosys -m ghdl -p "read_verilog -sv -DLATTICE -DPCEHERO_BSRAM_4MB $VDEF p8/arcade.v p8/sector_dpram.v p8/pll_p4.v p8/dvi_tx_sv2v.v p8/sdram_cl2_3ch.v p8/pce_rom_sdram3.v p8/pce_ram_sdram2.v p8/pce_ram_sdram4.v p8/rom_ram_sdram_wrap8.v p8/mcu_spi.v p8/sysctrl.v p8/hid.v p8/osd_u8g2.v p8/sd_card.v p8/sd_rw.v p8/sdcmd_ctrl.v p8/pce_companion.v p8/pce_osd_mix.v p8/pce_scanlines.v p8/pce_audio_mix.v p8/joypad.v p8/pce_pads.v p8/pcehero_p8_top.v; ghdl --std=08 -frelaxed -fsynopsys $CORE cd/cd_spi.vhd p8/pce_scaler.vhd p8/pcehero_p8_core.vhd -e pcehero_p8_core; $YOSYS_EXTRA synth_ecp5 -top pcehero_p8_top -json p8/p8.json; stat" > p8/synth.log 2>p8/synth.err || { tail -20 p8/synth.err p8/synth.log; exit 1; }
 nextpnr-ecp5 --45k --package CABGA256 --speed 8 --json p8/p8.json --lpf p8/p8.lpf --seed ${SEED:-1} --tmg-ripup --textcfg p8/p8.cfg > p8/pnr.log 2>&1
 ecppack --compress p8/p8.cfg p8/p8.bit
 grep -E "Total LUT4s|Total DFFs|DP16KD:|Max frequency|ERROR" p8/pnr.log | tail -12

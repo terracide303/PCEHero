@@ -29,6 +29,7 @@ module pcehero_p5_top (
     wire s0_p, s1_p;
     pce_button_filter f_s0 (.clk(clk_sys), .in_n(s0_n), .out(s0_p));
     pce_button_filter f_s1 (.clk(clk_sys), .in_n(s1_n), .out(s1_p));
+    wire menu_ac, menu_scan;
     wire resetn = locked & ~s0_p;
 
     // ---- companion: SD card, menu, pads ----
@@ -41,7 +42,7 @@ module pcehero_p5_top (
         .mcu_din(mcu_din), .mcu_dout(mcu_dout), .mcu_clk(mcu_clk), .mcu_ss(mcu_ss), .mcu_intn(mcu_intn), .mcu_spare(1'b0),
         .osd_clk(clk_pix), .osd_enable(osd_enable), .osd_x(osd_x), .osd_y(osd_y), .osd_color(osd_color),
         .cd_strobe(), .cd_start(), .cd_data_to_cd(), .cd_data_from_cd(8'h00), .cd_int(1'b0),
-        .buttons({s1_p, s0_p}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
+        .buttons({s1_p, s0_p}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset), .menu_ac(menu_ac), .menu_scan(menu_scan),
         .dout(st_data), .dout_valid(st_valid), .loading(st_loading), .rom_bytes(rom_bytes), .loaded(st_loaded));
 
     // ROM size: ROM_SZ for the core is the size in 64 KB units (what MiSTer does too); the core's own address mangling then makes 384 KB, 768 KB and 2.5 MB HuCards
@@ -82,7 +83,10 @@ module pcehero_p5_top (
     // colour bars on the same raster whenever the core gives no picture (no game loaded, core held in reset): proves HDMI and the menu overlay work without a game
     // 2026-12-06: the raster never stops now (pce_scaler runs free with colour bars when no console feeds it), so no source switch is needed; pce_video_select is no longer used here.
     assign px_rgb = c_rgb; assign px_de = c_de; assign px_hs = c_hs; assign px_vs = c_vs; assign px_row = c_row; assign px_last = c_last; assign bars_on = 1'b0;
-    pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
+    // CRT scanlines (menu toggle): every second output line is dimmed; rtl/video/pce_scanlines.v
+    wire [23:0] sl_rgb;
+    pce_scanlines scan (.clk_pixel(clk_pix), .en(menu_scan), .rgb_i(px_rgb), .de_i(px_de), .vsync_i(px_vs), .rgb_o(sl_rgb));
+    pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(sl_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     // ---- sound: PSG mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)
     wire [15:0] au_l, au_r; wire au_tick, au_clk;

@@ -28,6 +28,7 @@ module pcehero_p8_top (
     wire clk_x5, clk_sys, clk_pix, clk_sd, locked;
     pll_p4 pll (.clkin(clk50), .clkout0(clk_x5), .clkout1(clk_sys), .clkout2(clk_pix), .clkout3(clk_sd), .locked(locked));
 
+    wire menu_ac, menu_scan;
     wire resetn = locked & s0_n;
 
     // ---- companion: SD card, menu, pads ----
@@ -48,7 +49,7 @@ module pcehero_p8_top (
         .mcu_din(mcu_din), .mcu_dout(mcu_dout), .mcu_clk(mcu_clk), .mcu_ss(mcu_ss), .mcu_intn(mcu_intn), .mcu_spare(1'b0),
         .osd_clk(clk_pix), .osd_enable(osd_enable), .osd_x(osd_x), .osd_y(osd_y), .osd_color(osd_color),
         .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_data_to_cd(cd_to), .cd_data_from_cd(cd_from), .cd_int(cd_int_mcu),
-        .buttons({~s1_n, ~s0_n}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset),
+        .buttons({~s1_n, ~s0_n}), .joy1_btns(joy1), .joy2_btns(joy2), .system_reset(system_reset), .menu_ac(menu_ac), .menu_scan(menu_scan),
         .dout(st_data), .dout_valid(st_valid), .loading(st_loading), .rom_bytes(rom_bytes), .loaded(st_loaded));
 
     // ROM size: ROM_SZ for the core is the size in 64 KB units (what MiSTer does too); the core's own address mangling then makes 384 KB, 768 KB and 2.5 MB HuCards
@@ -98,9 +99,12 @@ module pcehero_p8_top (
                           .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs), .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(joy_in),
                           .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]),
                           .cd_en(cd_on), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
-                          .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
+                          .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu), .ac_menu(menu_ac),
                           .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
-    pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(px_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
+    // CRT scanlines (menu toggle): every second output line is dimmed; rtl/video/pce_scanlines.v
+    wire [23:0] sl_rgb;
+    pce_scanlines scan (.clk_pixel(clk_pix), .en(menu_scan), .rgb_i(px_rgb), .de_i(px_de), .vsync_i(px_vs), .rgb_o(sl_rgb));
+    pce_osd_mix osd_mix (.clk_pixel(clk_pix), .rgb_i(sl_rgb), .de_i(px_de), .hsync_i(px_hs), .vsync_i(px_vs), .rgb_o(mx_rgb), .de_o(mx_de), .hsync_o(mx_hs), .vsync_o(mx_vs),
                          .osd_x(osd_x), .osd_y(osd_y), .osd_enable(osd_enable), .osd_color(osd_color));
     // ---- sound: PSG + CD-DA + ADPCM mixed (pce_audio_mix), 48 kHz, into the HDMI data islands (hdmi_audio_tx)
     wire [15:0] au_l, au_r; wire au_tick, au_clk;

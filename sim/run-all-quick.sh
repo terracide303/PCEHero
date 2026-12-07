@@ -51,6 +51,8 @@ run "second game does not read the first one's cache"      pass env SPACE_FREE_S
 run "same, adapter before the fix (negative control)"       fail env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" ADAPTER=sim/ref/pce_rom_sdram3_before_reload_fix.v sh rtl/p4/sim_rom_reload.sh
 run "CD RAM block-RAM cache client: random bench, 4 runs"     pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh sim/run-ram4-bench.sh
 run "same, client with the prefetch race (negative control)"  fail env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh sim/run-ram4-bench.sh sim/ref/pce_ram_sdram4_prefetch_race.v
+run "CRT scanlines stage (menu toggle)"                  pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scanlines-sim.sh
+run "same, the line parity never flips (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scanlines-sim.sh sim/ref/pce_scanlines_no_flip.v
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD
