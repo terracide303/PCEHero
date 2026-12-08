@@ -26,6 +26,7 @@ module sysctrl (
   output reg	    menu_tap,               // OSD toggle "Turbo Tap" (variable T)
   output reg	    menu_over,              // OSD toggle "Overscan visible" (variable O)
   output reg	    menu_border,            // OSD toggle "Black border" (variable C)
+  output reg	    menu_sp64,              // OSD "Sprites per line" Extra (variable X)
   output reg [1:0]  menu_pad,               // OSD list "Controller" (variable F): 0 = 2 Buttons, 1 = 2 Turbo, 2 = 6 Buttons
 		
   input [1:0]	    buttons, // S0 and S1 buttons on Tang Nano 20k
@@ -85,6 +86,7 @@ always @(posedge clk) begin
       menu_tap <= 1'b0;
       menu_over <= 1'b0;
       menu_border <= 1'b0;
+      menu_sp64 <= 1'b0;
       menu_pad <= 2'd0;
 
       buttons_irq_enable <= 1'b1;  // allow buttons irq
@@ -161,6 +163,7 @@ always @(posedge clk) begin
                    if(id == "T") menu_tap <= data_in[0];
                    if(id == "O") menu_over <= data_in[0];
                    if(id == "C") menu_border <= data_in[0];
+                   if(id == "X") menu_sp64 <= data_in[0];
                    if(id == "F") menu_pad <= data_in[1:0];
                 end
             end

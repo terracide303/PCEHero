@@ -30,7 +30,7 @@ module tb_cd_sdram;
     pcehero_p6_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(1'b1), .hold(hold), .led(led), .uart_tx(uart_tx), .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs),
         .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(4'hF), .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(1'b1), .rom_sz(8'h04),
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
-        .crt_en(1'b0), .pillar(1'b0), .overscan(1'b0), .border_black(1'b0), .brm_do_i(8'h00), .brm_mrd_i(8'h00), .brm_dirty_i(1'b0), .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
+        .crt_en(1'b0), .pillar(1'b0), .overscan(1'b0), .border_black(1'b0), .sp64(1'b0), .brm_do_i(8'h00), .brm_mrd_i(8'h00), .brm_dirty_i(1'b0), .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
         .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
     wire [22:1] rv_addr_u; wire [15:0] rv_din_u; wire [1:0] rv_ds_u; wire rv_we_u, rv_req_u;
     pce_ram_sdram4 #(.TAGB(5)) ramc (.clk_sys(clk_sys), .rstn(reset_n), .enable(ready), .cpu_ce(xr_cpu_ce), .ext_ce(xr_ce), .ext_rd(xr_rd), .ext_wr(xr_wr), .ext_a({4'b1000, xr_a}), .ext_do(xr_do),

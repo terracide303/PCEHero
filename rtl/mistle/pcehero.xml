@@ -33,8 +33,18 @@
       <listentry label="6 Buttons" value="2"/>
     </list>
     <toggle label="Turbo Tap" id="T" default="0"/>
-    <toggle label="Overscan visible" id="O" default="0"/>
-    <toggle label="Black border" id="C" default="0"/>
+    <list label="Overscan" id="O" default="0">
+      <listentry label="Hidden" value="0"/>
+      <listentry label="Visible" value="1"/>
+    </list>
+    <list label="Border" id="C" default="0">
+      <listentry label="Original" value="0"/>
+      <listentry label="Black" value="1"/>
+    </list>
+    <list label="Sprites per line" id="X" default="0">
+      <listentry label="Normal" value="0"/>
+      <listentry label="Extra" value="1"/>
+    </list>
     <button label="Reset" action="reset_hide"/>
   </menu>
 </config>

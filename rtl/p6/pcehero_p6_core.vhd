@@ -43,6 +43,7 @@ entity pcehero_p6_core is
         crt_en   : in  std_logic := '0';                -- CRT-Lite on (menu toggle)
         pillar   : in  std_logic := '0';                -- 4:3 bars on (menu toggle): the picture in 640 of the 720 pixels
         overscan : in  std_logic := '0';                -- OSD Overscan visible (the core's ReducedVBL, as PCEHeroTN #160)
+        sp64     : in  std_logic := '0';                -- OSD Sprites per line: Extra (MiSTer's SP64: 64 instead of 16 sprites per line)
         border_black : in std_logic := '0';             -- OSD Border black (BORDER_EN = not this, as PCEHeroTN #161)
         joy_out  : out std_logic_vector(1 downto 0);    -- to joypad.v
         joy_in   : in  std_logic_vector(3 downto 0);
@@ -183,7 +184,7 @@ begin
             VRAM1_A => vram1_a, VRAM1_DO => open, VRAM1_RD => vram1_rd,
             VRAM1_WE => vram1_we, VRAM1_DI => x"0000",
             GG_EN => '0', GG_CODE => (others => '0'), GG_RESET => '0', GG_AVAIL => gg_avail,
-            SP64 => '0', SGX => '0',
+            SP64 => sp64, SGX => '0',
             JOY_OUT => joy_out, JOY_IN => joy_in,
             CD_EN => cd_en, EXT_RAM_A => ext_ram_a, EXT_RAM_DO => xr_do,
             EXT_RAM_DI => xr_di, EXT_RAM_CE => ext_ram_ce, EXT_RAM_RD => ext_ram_rd,

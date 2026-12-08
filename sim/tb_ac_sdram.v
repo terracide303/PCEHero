@@ -32,7 +32,7 @@ module tb_ac_sdram;
     pcehero_p8_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(1'b1), .hold(hold), .led(led), .uart_tx(uart_tx), .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs),
         .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(4'hF), .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(1'b1), .rom_sz(8'h04),
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
-        .crt_en(1'b0), .pillar(1'b0), .overscan(1'b0), .border_black(1'b0), .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu), .ac_menu(1'b0),
+        .crt_en(1'b0), .pillar(1'b0), .overscan(1'b0), .border_black(1'b0), .sp64(1'b0), .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu), .ac_menu(1'b0),
         .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r),
         .brm_a_o(brm_a), .brm_di_o(brm_di), .brm_we_o(brm_we), `ifdef BRMOFF .brm_do_i(8'h00) `else .brm_do_i(brm_do) `endif, .brm_mwa_o(brm_mwa), .brm_mwd_o(brm_mwd), .brm_mwe_o(brm_mwe), .brm_mra_o(brm_mra), .brm_mrd_i(brm_mrd), .brm_dirty_i(brm_dirty), .brm_dclr_o(brm_dclr));
     pce_brm brm (.clk(clk_sys), .a(brm_a), .di(brm_di), .we(brm_we), .dout(brm_do), .m_wa(brm_mwa), .m_wd(brm_mwd), .m_we(brm_mwe), .m_ra(brm_mra), .m_rd(brm_mrd), .dirty_clr(brm_dclr), .dirty(brm_dirty));
