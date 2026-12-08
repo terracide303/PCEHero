@@ -45,6 +45,43 @@
       <listentry label="Normal" value="0"/>
       <listentry label="Extra" value="1"/>
     </list>
+    <list label="PSG level" id="G" default="4">
+      <listentry label="Off" value="0"/>
+      <listentry label="25%" value="1"/>
+      <listentry label="50%" value="2"/>
+      <listentry label="75%" value="3"/>
+      <listentry label="100%" value="4"/>
+      <listentry label="150%" value="5"/>
+      <listentry label="200%" value="6"/>
+    </list>
+    <list label="CD audio level" id="H" default="2">
+      <listentry label="Off" value="0"/>
+      <listentry label="25%" value="1"/>
+      <listentry label="50%" value="2"/>
+      <listentry label="75%" value="3"/>
+      <listentry label="100%" value="4"/>
+      <listentry label="150%" value="5"/>
+      <listentry label="200%" value="6"/>
+    </list>
+    <list label="ADPCM level" id="J" default="2">
+      <listentry label="Off" value="0"/>
+      <listentry label="25%" value="1"/>
+      <listentry label="50%" value="2"/>
+      <listentry label="75%" value="3"/>
+      <listentry label="100%" value="4"/>
+      <listentry label="150%" value="5"/>
+      <listentry label="200%" value="6"/>
+    </list>
+    <list label="Main volume" id="V" default="3">
+      <listentry label="25%" value="0"/>
+      <listentry label="50%" value="1"/>
+      <listentry label="75%" value="2"/>
+      <listentry label="100%" value="3"/>
+      <listentry label="150%" value="4"/>
+      <listentry label="200%" value="5"/>
+      <listentry label="300%" value="6"/>
+      <listentry label="400%" value="7"/>
+    </list>
     <button label="Reset" action="reset_hide"/>
   </menu>
 </config>

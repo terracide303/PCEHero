@@ -56,6 +56,7 @@ module pce_companion (
     output	  system_reset,
     output	  menu_ac, menu_scan, menu_bars, menu_tap, menu_over, menu_border, menu_sp64,      // OSD toggles: Arcade Card, CRT scanlines, 4:3 bars, Turbo Tap, Overscan visible, Border black, Extra sprites
     output [1:0] menu_pad,               // OSD list Controller: 0 = 2 Buttons, 1 = 2 Turbo, 2 = 6 Buttons
+    output [2:0] menu_gp, menu_gc, menu_ga, menu_gm,   // OSD mixer levels (PSG, CD audio, ADPCM, main volume)
 `endif
 
     // CD drive link (SPI target 5): the byte interface for rtl/cd/cd_spi.vhd, and its interrupt
@@ -208,7 +209,7 @@ sysctrl sysctrl (
         // values controlled by the OSD
         .system_reset(system_reset),
 	.system_buttons_order(system_buttons_order),
-        .menu_ac(menu_ac), .menu_scan(menu_scan), .menu_bars(menu_bars), .menu_pad(menu_pad), .menu_tap(menu_tap), .menu_over(menu_over), .menu_border(menu_border), .menu_sp64(menu_sp64),
+        .menu_ac(menu_ac), .menu_scan(menu_scan), .menu_bars(menu_bars), .menu_pad(menu_pad), .menu_tap(menu_tap), .menu_over(menu_over), .menu_border(menu_border), .menu_sp64(menu_sp64), .menu_gp(menu_gp), .menu_gc(menu_gc), .menu_ga(menu_ga), .menu_gm(menu_gm),
 
         .int_out_n(mcu_intn),
         .int_in( { 3'b000, cd_int, sdc_int, 3'b000 }),

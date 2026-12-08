@@ -58,6 +58,8 @@ run "same, the picture moves two rows when scanlines switch on (negative control
 run "four-line CRT scaler: raster never stops" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous-crt.sh
 run "pad protocol: 2 buttons, Turbo Tap, 6 buttons, turbo" pass env OSS_CAD="$OSS_CAD" sh sim/run-joypad-sim.sh
 run "same, the 6-button toggle never happens (negative control)" fail env OSS_CAD="$OSS_CAD" sh sim/run-joypad-sim.sh sim/ref/joypad_no_six.v
+run "OSD audio mixer: levels, main volume, clamping" pass env OSS_CAD="$OSS_CAD" sh sim/run-audio-mix-sim.sh
+run "same, no clamping (negative control)" fail env OSS_CAD="$OSS_CAD" sh sim/run-audio-mix-sim.sh sim/ref/pce_audio_mix_noclip.v
 run "backup memory: the core writes and reads page $F7, the MCU copy matches"   pass env OSS_CAD="$OSS_CAD" sh sim/run-ac-sdram-sim.sh "$WORK" brm
 run "same, the core reads zeros from the backup memory (negative control)"   fail env OSS_CAD="$OSS_CAD" sh sim/run-ac-sdram-sim.sh "$WORK" brm0
 run "HDMI sound across game switches (real four-line scaler, re-align in blanking)" pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh rtl/p7/sim_hdmi_audio_switch.sh

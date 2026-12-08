@@ -27,6 +27,7 @@ module sysctrl (
   output reg	    menu_over,              // OSD toggle "Overscan visible" (variable O)
   output reg	    menu_border,            // OSD toggle "Black border" (variable C)
   output reg	    menu_sp64,              // OSD "Sprites per line" Extra (variable X)
+  output reg [2:0]  menu_gp, menu_gc, menu_ga, menu_gm,   // OSD mixer levels: PSG (G), CD audio (H), ADPCM (J), main volume (V); 3-bit indexes, see rtl/p7/pce_audio_mix.v
   output reg [1:0]  menu_pad,               // OSD list "Controller" (variable F): 0 = 2 Buttons, 1 = 2 Turbo, 2 = 6 Buttons
 		
   input [1:0]	    buttons, // S0 and S1 buttons on Tang Nano 20k
@@ -87,6 +88,7 @@ always @(posedge clk) begin
       menu_over <= 1'b0;
       menu_border <= 1'b0;
       menu_sp64 <= 1'b0;
+      menu_gp <= 3'd4; menu_gc <= 3'd2; menu_ga <= 3'd2; menu_gm <= 3'd3;      // 100 %, 50 %, 50 %, 100 %: the mix of before
       menu_pad <= 2'd0;
 
       buttons_irq_enable <= 1'b1;  // allow buttons irq
@@ -164,6 +166,10 @@ always @(posedge clk) begin
                    if(id == "O") menu_over <= data_in[0];
                    if(id == "C") menu_border <= data_in[0];
                    if(id == "X") menu_sp64 <= data_in[0];
+                   if(id == "G") menu_gp <= data_in[2:0];
+                   if(id == "H") menu_gc <= data_in[2:0];
+                   if(id == "J") menu_ga <= data_in[2:0];
+                   if(id == "V") menu_gm <= data_in[2:0];
                    if(id == "F") menu_pad <= data_in[1:0];
                 end
             end
