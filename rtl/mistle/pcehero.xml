@@ -41,7 +41,7 @@
         <listentry label="Extra" value="1"/>
       </list>
     </menu>
-    <menu label="Mixer (16 = 100%)">
+    <menu label="Mixer">
       <range label="Main volume" id="V" min="0" max="64" default="16"/>
       <range label="PSG" id="G" min="0" max="32" default="16"/>
       <range label="CD audio" id="H" min="0" max="32" default="8"/>
