@@ -70,7 +70,7 @@ module pcehero_p5_top (
     wire [1:0] joy_out; wire [3:0] joy_in; wire [7:0] p1, p2; wire [3:0] t1, t2;
     pce_pads pads1 (.joy(joy1), .pad(p1), .turbo(t1));
     pce_pads pads2 (.joy(joy2), .pad(p2), .turbo(t2));
-    joypad #(.MULTITAP(1)) joypad (.clk(clk_sys), .joy_out_sel(joy_out[0]), .joy_out_clr(joy_out[1]), .p1(p1), .p2(p2), .p1_turbo(t1), .p2_turbo(t2), .turbo_en(1'b0), .joy_in(joy_in));
+    joypad #(.MULTITAP(1)) joypad (.clk(clk_sys), .joy_out_sel(joy_out[0]), .joy_out_clr(joy_out[1]), .p1(p1), .p2(p2), .p1_turbo(t1), .p2_turbo(t2), .turbo_en(1'b0), .six(1'b0), .tap_en(1'b1), .joy_in(joy_in));
 
     // ---- core, picture ----
     wire [23:0] c_rgb, px_rgb, mx_rgb; wire c_de, c_hs, c_vs, c_row, c_last, px_de, px_hs, px_vs, mx_de, mx_hs, mx_vs, px_row, px_last; wire signed [15:0] psg_l, psg_r; wire bars_on;

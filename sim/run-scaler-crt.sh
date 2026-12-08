@@ -5,5 +5,5 @@ HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(dirname "$HERE"); export GHDL_PREFIX
 SC=${1:-$REPO/rtl/video/pce_scaler_crt.vhd}; case "$SC" in /*) ;; *) SC="$PWD/$SC";; esac; T=$(mktemp -d /tmp/scalercrt.XXXXXX); cd "$T"
 cp "$SC" pce_scaler_crt.vhd; cp "$REPO/rtl/video/pce_scaler.vhd" .; cp "$HERE/tb_scaler_crt.vhd" .
 ghdl -a --std=08 -frelaxed -fsynopsys pce_scaler.vhd pce_scaler_crt.vhd tb_scaler_crt.vhd && ghdl -e --std=08 -frelaxed -fsynopsys tb_scaler_crt || exit 2
-./tb_scaler_crt --ieee-asserts=disable 2>&1 | grep -E "report|SCALER CRT|frame compare|taps" | tee out.txt
+./tb_scaler_crt --ieee-asserts=disable 2>&1 | grep -E "report|SCALER CRT|frame compare|taps|4:3 bars" | tee out.txt
 grep -q "SCALER CRT: PASS" out.txt

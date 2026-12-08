@@ -26,6 +26,15 @@
     <fileselector label="CD-ROM (.cue)" ext="cue" index="7" action="reset_hide"/>
     <toggle label="Arcade Card" id="A" default="0"/>
     <toggle label="CRT scanlines" id="L" default="0"/>
+    <toggle label="4:3 bars" id="B" default="1"/>
+    <list label="Controller" id="F" default="0">
+      <listentry label="2 Buttons" value="0"/>
+      <listentry label="2 Turbo" value="1"/>
+      <listentry label="6 Buttons" value="2"/>
+    </list>
+    <toggle label="Turbo Tap" id="T" default="0"/>
+    <toggle label="Overscan visible" id="O" default="0"/>
+    <toggle label="Black border" id="C" default="0"/>
     <button label="Reset" action="reset_hide"/>
   </menu>
 </config>

@@ -14,6 +14,7 @@ architecture sim of tb_scaler_crt is
     signal rgb_o, rgb_n : std_logic_vector(23 downto 0); signal de_o, hs_o, vs_o, ar_o, lr_o, de_n, hs_n, vs_n, ar_n, lr_n : std_logic;
     signal k_prev, k_own, k_next : std_logic_vector(8 downto 0); signal k_phase, k_use : std_logic;
     signal crt_en : std_logic := '0';
+    signal pillar : std_logic := '0';
     signal dbg_wd, dbg_dot : unsigned(9 downto 0); signal dbg_win : std_logic;
     signal done : boolean := false;
     signal sclk : integer := 0;
@@ -27,6 +28,7 @@ begin
             if h = 2729 then h <= 0; if v = 261 then v <= 0; else v <= v + 1; end if; else h <= h + 1; end if;
             if sclk = 7 * FRAME then crt_en <= '1'; end if;
             if sclk = 10 * FRAME then crt_en <= '0'; end if;
+            if sclk = 11 * FRAME then pillar <= '1'; end if;                 -- 4:3 bars on from frame 11 on
         end if;
     end process;
     hbl <= '0' when (h >= 400 and h < 2560) else '1';
@@ -37,11 +39,12 @@ begin
     g <= std_logic_vector(to_unsigned((v / 8) mod 8, 3));
     b <= std_logic_vector(to_unsigned(((h - 400) / 8) mod 8, 3));
     dut_old : entity work.pce_scaler port map (clk_sys, ce, r, g, b, vs, hbl, vbl, "00", clk_pixel, rgb_o, de_o, hs_o, vs_o, ar_o, lr_o);
-    dut_new : entity work.pce_scaler_crt port map (clk_sys, ce, r, g, b, vs, hbl, vbl, "00", clk_pixel, rgb_n, de_n, hs_n, vs_n, ar_n, lr_n, crt_en, k_prev, k_own, k_next, k_phase, k_use, dbg_wd, dbg_dot, dbg_win);
+    dut_new : entity work.pce_scaler_crt port map (clk_sys, ce, r, g, b, vs, hbl, vbl, "00", clk_pixel, rgb_n, de_n, hs_n, vs_n, ar_n, lr_n, crt_en, k_prev, k_own, k_next, k_phase, k_use, dbg_wd, dbg_dot, dbg_win, pillar => pillar);
 
     process
         type pic_t is array (0 to 599) of std_logic_vector(23 downto 0);
-        variable po, pn : pic_t;
+        variable po, pn, el, er : pic_t;
+        variable bar_rows, bar_bad : integer := 0;
         variable rowo, rown, px_o, px_n, frames_o, frames_n : integer := 0;
         variable de_od, de_nd, vs_od, vs_nd : std_logic := '1';
         variable bad_rows, tap_bad, tap_rows, phase_bad, coll, fails : integer := 0;
@@ -69,6 +72,8 @@ begin
             -- new scaler
             if de_n = '1' then
                 if de_nd = '0' then px_n := 0; end if;
+                if px_n = 20 then el(rown) := rgb_n; end if;
+                if px_n = 700 then er(rown) := rgb_n; end if;
                 if px_n = 360 then
                     pn(rown) := rgb_n;
                     if sclk > 7 * FRAME and sclk < 10 * FRAME - 40000 and k_use = '1' and rown > 8 and rown < 470 then
@@ -94,12 +99,21 @@ begin
                     report "frame compare (crt " & std_logic'image(crt_en) & "): best vertical offset new vs old = " & integer'image(bestoff) & ", mismatching rows " & integer'image(best) & " of 421";
                     if bestoff /= 0 or best > 0 then bad_rows := bad_rows + 1; end if;
                 end if;
+                -- 4:3 bars (frames 12 and 13 of the run): the 40 pixels on each side are black, the centre pixel is the same as without the bars
+                if sclk > 12 * FRAME and sclk < 14 * FRAME - 40000 then
+                    for i in 20 to 440 loop
+                        bar_rows := bar_rows + 1;
+                        if el(i) /= x"000000" or er(i) /= x"000000" or pn(i) /= po(i) then bar_bad := bar_bad + 1; end if;
+                    end loop;
+                    if bar_bad > 0 and bar_bad < 4 then report "4:3 bars: side pixels / centre differ in " & integer'image(bar_bad) & " rows"; end if;
+                end if;
                 rown := 0;
             end if;
             vs_nd := vs_n;
-            if sclk > 12 * FRAME then
+            if sclk > 14 * FRAME then
+                report "4:3 bars: " & integer'image(bar_rows) & " rows checked, " & integer'image(bar_bad) & " wrong";
                 report "SCALER CRT: collisions " & integer'image(coll) & ", tap errors " & integer'image(tap_bad) & " of " & integer'image(tap_rows) & " rows, frame compares off " & integer'image(bad_rows);
-                if coll = 0 and tap_bad = 0 and tap_rows > 800 and bad_rows = 0 then report "SCALER CRT: PASS"; else report "SCALER CRT: FAIL"; end if;
+                if coll = 0 and tap_bad = 0 and tap_rows > 800 and bad_rows = 0 and bar_rows > 400 and bar_bad = 0 then report "SCALER CRT: PASS"; else report "SCALER CRT: FAIL"; end if;
                 done <= true; wait;
             end if;
         end loop;

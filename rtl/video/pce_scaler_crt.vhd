@@ -61,7 +61,8 @@ entity pce_scaler_crt is
         k_phase   : out std_logic;                      -- 0 = first output row of the source line, 1 = second
         k_use     : out std_logic;                      -- this pixel is a picture pixel of a row that began with crt_en on
         dbg_wr_dot, dbg_dot : out unsigned(9 downto 0);   -- the writer's dot and the reader's dot (testbench: the reader must never read the word being written); left open in the builds
-        dbg_in_win : out std_logic
+        dbg_in_win : out std_logic;
+        pillar    : in  std_logic := '0'                -- 4:3 bars: the picture is walked over 640 of the 720 pixels (40 black pixels each side), as PCEHeroTN's H_CONT_W 640; taken per output row
     );
 end entity;
 
@@ -95,6 +96,8 @@ architecture rtl of pce_scaler_crt is
     signal de_d, hs_d, vs_dly, blank_d, over_d : std_logic := '0';
     signal line_own, line_prv, line_nxt : unsigned(1 downto 0) := (others => '0');
     signal line_crt, line_row, nxt_row : std_logic := '0';
+    signal cont_start, cont_w : unsigned(9 downto 0) := to_unsigned(H_ACT_START, 10);   -- where the picture starts in the active window and how wide it is (pillar: +40 and 640)
+    signal cont_d    : std_logic := '0';   -- this output pixel is inside the picture (not in a side bar), aligned with de_d
     signal crt_sel   : std_logic := '0';   -- crt_en as it was at the console's last frame start: the whole frame (rows, taps, line counter) follows it, so a switch never changes a frame half way
     signal prv_black, nxt_black, prv_self, nxt_self : std_logic := '0';
 begin
@@ -170,6 +173,8 @@ begin
 
             -- the row's lanes, one clock before the active window: the newest finished line (crt_en: the one before it, so that the line below is finished too), the line above, the line below
             if ox = H_ACT_START - 1 then
+                if pillar = '1' then cont_start <= to_unsigned(H_ACT_START + (H_ACT_W - 640) / 2, 10); cont_w <= to_unsigned(640, 10);
+                else cont_start <= to_unsigned(H_ACT_START, 10); cont_w <= to_unsigned(H_ACT_W, 10); end if;
                 if crt_sel = '1' then own := rd_wlane - 2; else own := rd_wlane - 1; end if;
                 prv := own - 1; nxt := own + 1;
                 line_own <= own; line_prv <= prv; line_nxt <= nxt; line_crt <= crt_sel;
@@ -185,16 +190,19 @@ begin
                 elsif rd_dcc = "01" then ndot <= to_unsigned(NDOT1, 10);
                 else ndot <= to_unsigned(NDOT2, 10); end if;
                 blank_line <= lane_vbl(to_integer(line_own));
+            end if;
+            if ox = cont_start then
                 acc <= (others => '0'); dot <= (others => '0'); in_win <= '1';
             elsif in_win = '1' then
-                if ox = H_ACT_START + H_ACT_W then in_win <= '0'; end if;
+                if ox = cont_start + cont_w then in_win <= '0'; end if;
                 acc_n := ('0' & acc) + ('0' & ndot);
-                if acc_n >= H_ACT_W then
-                    acc <= resize(acc_n - H_ACT_W, 10); dot <= dot + 1;
+                if acc_n >= cont_w then
+                    acc <= resize(acc_n - cont_w, 10); dot <= dot + 1;
                 else
                     acc <= acc_n(9 downto 0);
                 end if;
             end if;
+            if ox >= cont_start + 1 and ox < cont_start + cont_w + 1 then cont_d <= '1'; else cont_d <= '0'; end if;
 
             -- pixel fetch (one clock of RAM latency: both blocks give two lanes each) and the sync pipeline
             q36 <= lbB(to_integer(dot(8 downto 0) & '1')) & lbB(to_integer(dot(8 downto 0) & '0')) & lbA(to_integer(dot(8 downto 0) & '1')) & lbA(to_integer(dot(8 downto 0) & '0'));
@@ -221,7 +229,7 @@ begin
                 x_bar := to_integer(ox) - (H_ACT_START + 2);
                 if x_bar < 90 then rgb <= x"FFFFFF"; elsif x_bar < 180 then rgb <= x"FFFF00"; elsif x_bar < 270 then rgb <= x"00FFFF"; elsif x_bar < 360 then rgb <= x"00FF00";
                 elsif x_bar < 450 then rgb <= x"FF00FF"; elsif x_bar < 540 then rgb <= x"FF0000"; elsif x_bar < 630 then rgb <= x"0000FF"; else rgb <= x"000000"; end if;
-            elsif de_d = '1' and blank_d = '0' and over_d = '0' then
+            elsif de_d = '1' and blank_d = '0' and over_d = '0' and cont_d = '1' then
                 rgb <= q_own(8 downto 6) & q_own(8 downto 6) & q_own(8 downto 7) &
                        q_own(5 downto 3) & q_own(5 downto 3) & q_own(5 downto 4) &
                        q_own(2 downto 0) & q_own(2 downto 0) & q_own(2 downto 1);

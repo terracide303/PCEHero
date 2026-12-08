@@ -1,4 +1,7 @@
-// PCEHero copy of PCEHeroTN rtl/joypad.v (same owner; hardware-proven there): the PC Engine pad protocol with multitap and turbo. Unchanged.
+// PCEHero copy of PCEHeroTN rtl/joypad.v (same owner; hardware-proven there): the PC Engine pad protocol with multitap and turbo.
+// 2026-12-08 changes for PCEHero (the rest is unchanged): `six` = the 6-button pad of MiSTer's Controller option "6 Buttons" (status[30:29] == 2), ported from TurboGrafx16.sv input_block / joy_latch
+// (every CLR rising edge toggles high_buttons; with it set, SEL = 0 reads the extra buttons III..VI and SEL = 1 reads 1111), and `tap_en` = MiSTer's "Turbo Tap" (status[2]) at run time (it was the
+// MULTITAP parameter only; the parameter stays as the build-time ceiling).
 //
 // joypad.v
 //
@@ -83,6 +86,8 @@ module joypad #(
     input  wire [3:0]  p1_turbo,     // #159: {VI, V, IV, III}, active-high
     input  wire [3:0]  p2_turbo,
     input  wire        turbo_en,     // #159: OSD Controller = 2 Turbo
+    input  wire        six,          // OSD Controller = 6 Buttons
+    input  wire        tap_en,       // OSD Turbo Tap on
 
     output reg  [3:0]  joy_in = 4'hF // to pce_top_extram's JOY_IN
 );
@@ -92,6 +97,8 @@ reg       last_sel = 1'b0;
 reg       last_clr = 1'b0;
 reg [3:0] scan_counter = 4'd0;
 reg [1:0] rept1 = 2'b00, rept2 = 2'b00;   // #159: {ii, i} with turbo applied
+reg       high_buttons = 1'b0;            // 6-button pad: the second of every two scans reads the extra buttons
+wire [3:0] extra = (joy_port == 3'd0) ? ~p1_turbo : (joy_port == 3'd1) ? ~p2_turbo : 4'hF;   // {VI, V, IV, III}, active low
 
 wire [7:0] p1_eff = turbo_en ? {p1[7:6], rept1, p1[3:0]} : p1;
 wire [7:0] p2_eff = turbo_en ? {p2[7:6], rept2, p2[3:0]} : p2;
@@ -111,13 +118,15 @@ always @(posedge clk) begin
         rept2[1] <= (p2_turbo[1] & scan_counter[2]) | (p2_turbo[3] & scan_counter[1]) | p2[5];
     end
 
-    joy_in   <= joy_out_sel ? port_data[3:0] : port_data[7:4];
+    joy_in   <= high_buttons ? (joy_out_sel ? 4'hF : extra) : (joy_out_sel ? port_data[3:0] : port_data[7:4]);
 
     if (joy_out_clr) begin
         joy_port <= 3'd0;
         joy_in   <= 4'h0;
-    end else if (MULTITAP && joy_out_sel && !last_sel)
+        if (!last_clr && six) high_buttons <= ~high_buttons;
+    end else if (MULTITAP && tap_en && joy_out_sel && !last_sel)
         joy_port <= joy_port + 3'd1;
+    if (!six) high_buttons <= 1'b0;
 end
 
 endmodule
