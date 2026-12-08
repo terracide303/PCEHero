@@ -84,14 +84,14 @@ begin
             de_nd := de_n;
             if vs_nd = '0' and vs_n = '1' then
                 -- frame end of the new scaler: compare with the old one's last frame (both rows counted from their own vsync)
-                if sclk > 5 * FRAME and sclk < 7 * FRAME then
+                if (sclk > 5 * FRAME and sclk < 7 * FRAME) or (sclk > 8 * FRAME + FRAME / 2 and sclk < 10 * FRAME - 40000) then   -- crt off, and crt on after the switch-over frame (the picture must not move)
                     bestoff := 0; best := 100000;
                     for off in -4 to 4 loop
                         mism := 0;
                         for i in 20 to 440 loop if po(i) /= pn(i + off) then mism := mism + 1; end if; end loop;
                         if mism < best then best := mism; bestoff := off; end if;
                     end loop;
-                    report "frame compare (crt off): best vertical offset new vs old = " & integer'image(bestoff) & ", mismatching rows " & integer'image(best) & " of 421";
+                    report "frame compare (crt " & std_logic'image(crt_en) & "): best vertical offset new vs old = " & integer'image(bestoff) & ", mismatching rows " & integer'image(best) & " of 421";
                     if bestoff /= 0 or best > 0 then bad_rows := bad_rows + 1; end if;
                 end if;
                 rown := 0;

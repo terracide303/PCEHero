@@ -56,7 +56,7 @@ entity pce_scaler_crt is
         vsync     : out std_logic;
         act_row   : out std_logic;                      -- this output line carries picture (the HDMI transmitter's preamble and guard band depend on it); not pipelined, valid across the line
         last_row  : out std_logic;                      -- the last such line
-        crt_en    : in  std_logic := '0';               -- CRT-Lite on: the picture is one source line later (two output rows lower) and the taps below carry the lines above and below
+        crt_en    : in  std_logic := '0';               -- CRT-Lite on (taken at the next console frame start): the picture is read one source line later, the line counter starts two lines lower to compensate (the picture does not move), and the taps carry the lines above and below
         k_prev, k_own, k_next : out std_logic_vector(8 downto 0);
         k_phase   : out std_logic;                      -- 0 = first output row of the source line, 1 = second
         k_use     : out std_logic;                      -- this pixel is a picture pixel of a row that began with crt_en on
@@ -95,6 +95,7 @@ architecture rtl of pce_scaler_crt is
     signal de_d, hs_d, vs_dly, blank_d, over_d : std_logic := '0';
     signal line_own, line_prv, line_nxt : unsigned(1 downto 0) := (others => '0');
     signal line_crt, line_row, nxt_row : std_logic := '0';
+    signal crt_sel   : std_logic := '0';   -- crt_en as it was at the console's last frame start: the whole frame (rows, taps, line counter) follows it, so a switch never changes a frame half way
     signal prv_black, nxt_black, prv_self, nxt_self : std_logic := '0';
 begin
     dbg_wr_dot <= wr_dot; dbg_dot <= dot; dbg_in_win <= in_win;
@@ -155,17 +156,20 @@ begin
 
             if fs = '1' then fs_pend <= '1'; end if;
             if ox = OLINE - 1 then
-                if fs_pend = '1' or fs = '1' then oy <= to_unsigned(1024 - OY_DELAY, 10); fs_pend <= '0'; src_ok <= '1';
+                if fs_pend = '1' or fs = '1' then
+                    -- crt on: the picture is read one source line (two rows) later, so the line counter starts two lines lower and the picture, the window and vsync keep their place relative to each other
+                    if crt_en = '1' then oy <= to_unsigned(1024 - OY_DELAY - 2, 10); else oy <= to_unsigned(1024 - OY_DELAY, 10); end if;
+                    crt_sel <= crt_en; fs_pend <= '0'; src_ok <= '1';
                 elsif src_ok = '0' and oy = IDLE_LINES - 1 then oy <= (others => '0');                    -- no console: free-running frame
-                elsif src_ok = '1' and oy = 527 - OY_DELAY then oy <= (others => '0'); src_ok <= '0'; locked <= '0';  -- console lost (a normal frame is 524 to 526 lines): free-run, re-align at its next line
+                elsif src_ok = '1' and ((crt_sel = '0' and oy = 527 - OY_DELAY) or (crt_sel = '1' and oy = 525 - OY_DELAY)) then oy <= (others => '0'); src_ok <= '0'; locked <= '0';  -- console lost (a normal frame is 524 to 526 lines): free-run, re-align at its next line
                 else oy <= oy + 1; end if;
             end if;
 
             -- the row's lanes, one clock before the active window: the newest finished line (crt_en: the one before it, so that the line below is finished too), the line above, the line below
             if ox = H_ACT_START - 1 then
-                if crt_en = '1' then own := rd_wlane - 2; else own := rd_wlane - 1; end if;
+                if crt_sel = '1' then own := rd_wlane - 2; else own := rd_wlane - 1; end if;
                 prv := own - 1; nxt := own + 1;
-                line_own <= own; line_prv <= prv; line_nxt <= nxt; line_crt <= crt_en;
+                line_own <= own; line_prv <= prv; line_nxt <= nxt; line_crt <= crt_sel;
                 prv_black <= lane_vbl(to_integer(prv)); nxt_black <= lane_vbl(to_integer(nxt));
                 if lane_dcc(to_integer(prv) * 2 + 1 downto to_integer(prv) * 2) /= lane_dcc(to_integer(own) * 2 + 1 downto to_integer(own) * 2) then prv_self <= '1'; else prv_self <= '0'; end if;
                 if lane_dcc(to_integer(nxt) * 2 + 1 downto to_integer(nxt) * 2) /= lane_dcc(to_integer(own) * 2 + 1 downto to_integer(own) * 2) then nxt_self <= '1'; else nxt_self <= '0'; end if;
