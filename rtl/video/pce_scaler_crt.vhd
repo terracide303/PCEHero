@@ -145,7 +145,10 @@ begin
             -- Steady state: a console line starts every 1820 pixel clocks = two output lines, so at the moment `ls` fires ox is always H_RD_ALIGN - 1 (+- the synchroniser's jitter).
             -- A console that restarts (game reset, new game) has another line phase: ox is somewhere else when `ls` fires, and the read position must be re-aligned or the picture is torn
             -- (left part of a row from one console line, right part from the next). Done at once, even if the pause was too short for the loss detection below to notice.
-            if ls = '1' and (locked = '0' or ox > H_RD_ALIGN + 1 or ox < H_RD_ALIGN - 3) then
+            -- 2026-12-08: only in vertical blanking, back porch lines VS_START + VS_LINES + 3 .. V_ACT_START - 4 (the jump makes one line of the wrong length; in the picture or next to the vsync pulse the
+            -- monitor and the HDMI data islands see it - board: sound lost after game switches). A console that starts in the middle of the output frame waits for the next window: the raster shows
+            -- the idle bars until then (src_ok = 0), and a console that starts at its frame top finds the window open (the line counter restarts at its first line).
+            if ls = '1' and (locked = '0' or ox > H_RD_ALIGN + 1 or ox < H_RD_ALIGN - 3) and oy >= VS_START + VS_LINES + 3 and oy < V_ACT_START - 3 then
                 ox <= to_unsigned(H_RD_ALIGN, 10); locked <= '1';
             elsif ox = OLINE - 1 then ox <= (others => '0');
             else ox <= ox + 1; end if;

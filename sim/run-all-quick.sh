@@ -56,6 +56,8 @@ run "same, the line parity never flips (negative control)" fail env OSS_CAD="$SP
 run "four-line CRT scaler: same picture, taps, no collisions" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-crt.sh
 run "same, the picture moves two rows when scanlines switch on (negative control)" fail env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-crt.sh sim/ref/pce_scaler_crt_picture_moves.vhd
 run "four-line CRT scaler: raster never stops" pass env OSS_CAD="$SPACE_FREE_SUITE" sh sim/run-scaler-continuous-crt.sh
+run "HDMI sound across game switches (real four-line scaler, re-align in blanking)" pass env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" sh rtl/p7/sim_hdmi_audio_switch.sh
+run "same, the scaler that re-aligns inside the picture (negative control)" fail env SPACE_FREE_SUITE="$SPACE_FREE_SUITE" HS_TO_DE=0 sh rtl/p7/sim_hdmi_audio_switch.sh sim/ref/pce_scaler_crt_picture_moves.vhd
 run "firmware: CD drive code on the PC (host test)" pass make -C firmware/pcecd/host test
 [ $BAD -eq 0 ] && echo "ALL OK" || echo "$BAD PROBLEM(S)"
 exit $BAD

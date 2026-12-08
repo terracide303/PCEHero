@@ -4,6 +4,7 @@
 module ODDRX1F (input D0, D1, SCLK, RST, output Q); assign Q = D0; endmodule          // stand-in for the ECP5 primitive (the serializer is not looked at here)
 module tb_hdmi_audio;
     parameter FRAMES = 3;
+    parameter HS_TO_DE = 0;
     reg clk = 0; always #17500 clk = ~clk;                    // 28.571 MHz pixel clock
     reg clk5 = 0; always #3500 clk5 = ~clk5;
     reg clks = 0; always #11667 clks = ~clks;                  // 42.857 MHz system clock
@@ -37,7 +38,7 @@ module tb_hdmi_audio;
     always @(posedge clks) begin n <= n + 1; if (n % 1800 == 0) begin psg_l <= psg_l + 1; psg_r <= psg_r + 3; end end        // a new value every 1800 sys clocks (42 us), slower than the 20.8 us sample period
     pce_audio_mix #(.PSG_SHIFT(0), .CDDA_SHIFT(15), .ADPCM_SHIFT(15)) mix (.clk_sys(clks), .psg_l(psg_l), .psg_r(psg_r), .cdda_l(16'sd0), .cdda_r(16'sd0), .adpcm(16'sd0),
                                                                            .clk_pixel(clk), .tick(tick), .audio_l(al), .audio_r(ar));
-    hdmi_audio_tx dut (.clk_pixel(clk), .clk_x5(clk5), .reset(reset), .rgb(rgb), .de(de), .hsync(hs), .vsync(vs), .row_act(row_act), .last_row(last_row),
+    hdmi_audio_tx #(.HS_TO_DE(HS_TO_DE)) dut (.clk_pixel(clk), .clk_x5(clk5), .reset(reset), .rgb(rgb), .de(de), .hsync(hs), .vsync(vs), .row_act(row_act), .last_row(last_row),
                        .audio_l(al), .audio_r(ar), .clk_audio_o(clk_audio), .audio_tick(tick), .data_p(), .clk_p());
     initial f = $fopen("tmds.txt", "w");
     always @(posedge clk) if (!reset) $fwrite(f, "%0d %0d %03x %03x %03x %0d%0d%0d\n", x, y, dut.tmds_internal[9:0], dut.tmds_internal[19:10], dut.tmds_internal[29:20], de, hs, vs);

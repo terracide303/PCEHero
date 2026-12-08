@@ -13,6 +13,7 @@ module hdmi_audio_tx #(
     parameter int AUDIO_RATE   = 48000,
     parameter int VIDEO_ID_CODE = 2,         // only for the AVI info frame (720x480p)
     parameter int PKT_CAP      = 18,         // most packets per line (the spec formula allows 4 at FRAME_W 910; the standard 858 line carries 3)
+    parameter int HS_TO_DE     = 0,          // 0: cx is aligned to the first DE pixel of every line. Not 0: cx is aligned to the falling edge of hsync instead (cx = FRAME_W - HS_TO_DE there), HS_TO_DE = clocks from that edge to the first DE pixel of the next line: a line of the wrong length in vertical blanking (the scaler's re-align) then cannot disturb the preamble and guard band of the next picture line
     parameter bit WITH_SER     = 1'b1        // 0 = no serializer inside, data_p/clk_p stay low; the TMDS words are on tmds_o (to share one serializer with another source)
 ) (
     input  wire        clk_pixel,
@@ -39,19 +40,39 @@ module hdmi_audio_tx #(
     assign audio_sample_word[0] = audio_l; assign audio_sample_word[1] = audio_r;
 
     // ---- position
-    reg de_d = 0; reg [9:0] cx_r = 0;
-    wire [9:0] cx = (de & ~de_d) ? 10'd0 : cx_r;
+    localparam int MAX_PACKETS = ((FRAME_W - SCREEN_W) - 2 - 8 - 12 - 2 - 2 - 8) / 32;
+    localparam int NUM_PACKETS = MAX_PACKETS > PKT_CAP ? PKT_CAP : MAX_PACKETS;
+    localparam int PZ_HI = SCREEN_W + 10 + NUM_PACKETS * 32 + 2;      // end of the protected zone: preamble, guard bands and island data of the line (cx SCREEN_W .. PZ_HI - 1)
+    localparam int EXP_CX = FRAME_W - HS_TO_DE;                       // cx at the falling edge of hsync, when the line has its normal length
+    reg de_d = 0, hs_d = 0, hs_seen = 0, armed = 0, pend = 0; reg [9:0] cx_r = 0, hs_age = 0;     // (hs_d starts at 0: a first clock with hsync low is not an edge)
+    wire hs_fall = hs_d & ~hsync;                                   // hsync is active low
+    wire in_pz = cx_r >= SCREEN_W && cx_r < PZ_HI;
+    wire [10:0] age_cx = 11'(EXP_CX) + {1'b0, hs_age};
+    wire [9:0] age_cx_w = (age_cx >= FRAME_W) ? 10'(age_cx - FRAME_W) : age_cx[9:0];
+    // hsync mode: at a falling edge cx is set to EXP_CX. If the edge comes where it is not expected (a line of the wrong length, the scaler's re-align) while the counter is inside the protected zone, the
+    // edge is not followed at once (an island would be cut): the counter runs on to the end of the zone and is then set to where hsync says it is (EXP_CX + clocks since the edge).
+    wire [9:0] cx_hs = hs_fall ? ((cx_r == EXP_CX || !in_pz) ? 10'(EXP_CX) : cx_r) : (pend && cx_r == PZ_HI) ? age_cx_w : cx_r;
+    wire [9:0] cx = (HS_TO_DE != 0) ? cx_hs : ((de & ~de_d) ? 10'd0 : cx_r);
     always @(posedge clk_pixel) begin
-        de_d <= de;
-        cx_r <= (cx == FRAME_W - 1) ? 10'd0 : cx + 1'b1;
+        de_d <= de; hs_d <= hsync;
+        hs_seen <= hs_seen | hs_fall;
+        hs_age <= hs_fall ? 10'd1 : (hs_age == 10'd1023) ? hs_age : hs_age + 1'b1;
+        if (hs_fall && hs_seen && cx_r != EXP_CX && in_pz) pend <= 1'b1;
+        else if (pend && cx_r == PZ_HI) pend <= 1'b0;
+        // armed = 0 whenever the counter was moved (first edge, or a line of the wrong length) until it wraps to 0 again: no island starts in the middle of its window
+        if (HS_TO_DE != 0) begin
+            if (cx != cx_r) armed <= 1'b0;
+            else if (hs_seen && cx == 10'd0) armed <= 1'b1;
+        end
+        // hsync mode: cx stays 0 (no preamble, no island) until the first hsync edge has been seen, so the one-time alignment cannot cut a data island in half
+        cx_r <= (HS_TO_DE != 0 && !hs_seen && !hs_fall) ? 10'd0 : (cx == FRAME_W - 1) ? 10'd0 : cx + 1'b1;
     end
+    wire armed_ok = (HS_TO_DE == 0) || armed;    // hsync mode: no data island before the first full line start (the first hsync edge falls inside the island window, an island would start without its guard band)
     wire video_field_end = (cx == SCREEN_W - 1) && last_row;
 
     // ---- guard bands, preambles, data islands (hdl-util hdmi.sv)
-    localparam int MAX_PACKETS = ((FRAME_W - SCREEN_W) - 2 - 8 - 12 - 2 - 2 - 8) / 32;
-    localparam int NUM_PACKETS = MAX_PACKETS > PKT_CAP ? PKT_CAP : MAX_PACKETS;
     reg video_data_period = 0, video_guard = 1, video_preamble = 0;
-    wire di_inst = NUM_PACKETS > 0 && cx >= SCREEN_W + 10 && cx < SCREEN_W + 10 + NUM_PACKETS * 32;
+    wire di_inst = NUM_PACKETS > 0 && armed_ok && cx >= SCREEN_W + 10 && cx < SCREEN_W + 10 + NUM_PACKETS * 32;
     wire packet_enable = di_inst && ((cx + SCREEN_W + 22) & 31) == 0;
     reg di_guard = 0, di_preamble = 0, di_period = 0;
     reg [2:0] mode = 3'd2; reg [23:0] video_data = 24'd0; reg [5:0] control_data = 6'd0; reg [11:0] data_island_data = 12'd0;
@@ -69,8 +90,8 @@ module hdmi_audio_tx #(
             video_data_period <= de;
             video_guard    <= cx >= FRAME_W - 2 && row_act;
             video_preamble <= cx >= FRAME_W - 10 && cx < FRAME_W - 2 && row_act;
-            di_guard    <= NUM_PACKETS > 0 && ((cx >= SCREEN_W + 8 && cx < SCREEN_W + 10) || (cx >= SCREEN_W + 10 + NUM_PACKETS * 32 && cx < SCREEN_W + 10 + NUM_PACKETS * 32 + 2));
-            di_preamble <= NUM_PACKETS > 0 && cx >= SCREEN_W && cx < SCREEN_W + 8;
+            di_guard    <= NUM_PACKETS > 0 && armed_ok && ((cx >= SCREEN_W + 8 && cx < SCREEN_W + 10) || (cx >= SCREEN_W + 10 + NUM_PACKETS * 32 && cx < SCREEN_W + 10 + NUM_PACKETS * 32 + 2));
+            di_preamble <= NUM_PACKETS > 0 && armed_ok && cx >= SCREEN_W && cx < SCREEN_W + 8;
             di_period   <= di_inst;
             mode <= di_guard ? 3'd4 : di_period ? 3'd3 : video_guard ? 3'd2 : video_data_period ? 3'd1 : 3'd0;
             video_data <= rgb;
