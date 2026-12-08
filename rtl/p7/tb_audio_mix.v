@@ -5,7 +5,7 @@ module tb_audio_mix;
     reg clk_sys = 0, clk_pix = 0; always #5 clk_sys = ~clk_sys; always #7 clk_pix = ~clk_pix;
     integer cnt = 0; reg tick = 0; always @(posedge clk_pix) begin cnt <= cnt + 1; tick <= (cnt % 20 == 0); end
     reg signed [15:0] psg_l = 0, psg_r = 0, cdda_l = 0, cdda_r = 0, adpcm = 0;
-    reg [2:0] g_psg = 4, g_cd = 2, g_ad = 2, g_main = 3;
+    reg [5:0] g_psg = 16, g_cd = 8, g_ad = 8; reg [6:0] g_main = 16;
     wire [15:0] al, ar;
     pce_audio_mix #(.GAINS(1)) dut (.clk_sys(clk_sys), .psg_l(psg_l), .psg_r(psg_r), .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm(adpcm), .clk_pixel(clk_pix), .tick(tick),
                                     .g_psg(g_psg), .g_cd(g_cd), .g_adpcm(g_ad), .g_main(g_main), .audio_l(al), .audio_r(ar));
@@ -21,14 +21,14 @@ module tb_audio_mix;
         psg_l = 1000; psg_r = -800; cdda_l = 2000; cdda_r = 400; adpcm = 500;
         chk(2250, -350, "defaults = PSG 100%, CD 50%, ADPCM 50%, main 100% (the fixed mix of before)");
         g_cd = 0;  chk(1250, -550, "CD audio off");
-        g_cd = 2; g_ad = 0; chk(2000, -600, "ADPCM off");
-        g_ad = 2; g_psg = 0; chk(1250, 450, "PSG off");
-        g_psg = 5; chk(2750, -750, "PSG 150%");
-        g_psg = 4; g_cd = 6; g_ad = 6; chk(1000 + 4000 + 1000, -800 + 800 + 1000, "CD 200%, ADPCM 200%");
-        g_cd = 2; g_ad = 2; g_main = 5; chk(4500, -700, "main volume 200%");
-        g_main = 0; chk(562, -88, "main volume 25%");
-        g_main = 3; psg_l = 30000; psg_r = -30000; g_main = 7; chk(32767, -32768, "main 400% clips, does not wrap");
-        g_main = 3; psg_l = 32767; psg_r = -32768; cdda_l = 32767; cdda_r = -32768; adpcm = 0; g_cd = 6; chk(32767, -32768, "two loud sources clip");
+        g_cd = 8; g_ad = 0; chk(2000, -600, "ADPCM off");
+        g_ad = 8; g_psg = 0; chk(1250, 450, "PSG off");
+        g_psg = 24; chk(2750, -750, "PSG 150%");
+        g_psg = 16; g_cd = 32; g_ad = 32; chk(1000 + 4000 + 1000, -800 + 800 + 1000, "CD 200%, ADPCM 200%");
+        g_cd = 8; g_ad = 8; g_main = 32; chk(4500, -700, "main volume 200%");
+        g_main = 4; chk(562, -88, "main volume 25%");
+        g_main = 16; psg_l = 30000; psg_r = -30000; g_main = 64; chk(32767, -32768, "main 400% clips, does not wrap");
+        g_main = 16; psg_l = 32767; psg_r = -32768; cdda_l = 32767; cdda_r = -32768; adpcm = 0; g_cd = 32; chk(32767, -32768, "two loud sources clip");
         if (bad == 0) $display("AUDIO MIX: PASS"); else $display("AUDIO MIX: FAIL");
         $finish;
     end

@@ -28,7 +28,7 @@ module pcehero_p8_top (
     wire clk_x5, clk_sys, clk_pix, clk_sd, locked;
     pll_p4 pll (.clkin(clk50), .clkout0(clk_x5), .clkout1(clk_sys), .clkout2(clk_pix), .clkout3(clk_sd), .locked(locked));
 
-    wire menu_ac, menu_scan, menu_bars, menu_tap, menu_over, menu_border, menu_sp64; wire [2:0] menu_gp, menu_gc, menu_ga, menu_gm; wire [1:0] menu_pad;
+    wire menu_ac, menu_scan, menu_bars, menu_tap, menu_over, menu_border, menu_sp64; wire [5:0] menu_gp, menu_gc, menu_ga; wire [6:0] menu_gm; wire [1:0] menu_pad;
     wire [23:0] c_rgb; wire c_de, c_hs, c_vs, c_kphase, c_kuse; wire [8:0] c_kprev, c_kown, c_knext;
     wire resetn = locked & s0_n;
 

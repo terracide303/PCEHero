@@ -25,63 +25,37 @@
     <fileselector label="HuCard / System Card" ext="pce" index="0" action="hide"/>
     <fileselector label="CD-ROM (.cue)" ext="cue" index="7" action="reset_hide"/>
     <toggle label="Arcade Card" id="A" default="0"/>
-    <toggle label="CRT scanlines" id="L" default="0"/>
-    <toggle label="4:3 bars" id="B" default="1"/>
-    <list label="Controller" id="F" default="0">
-      <listentry label="2 Buttons" value="0"/>
-      <listentry label="2 Turbo" value="1"/>
-      <listentry label="6 Buttons" value="2"/>
-    </list>
-    <toggle label="Turbo Tap" id="T" default="0"/>
-    <list label="Overscan" id="O" default="0">
-      <listentry label="Hidden" value="0"/>
-      <listentry label="Visible" value="1"/>
-    </list>
-    <list label="Border" id="C" default="0">
-      <listentry label="Original" value="0"/>
-      <listentry label="Black" value="1"/>
-    </list>
-    <list label="Sprites per line" id="X" default="0">
-      <listentry label="Normal" value="0"/>
-      <listentry label="Extra" value="1"/>
-    </list>
-    <list label="PSG level" id="G" default="4">
-      <listentry label="Off" value="0"/>
-      <listentry label="25%" value="1"/>
-      <listentry label="50%" value="2"/>
-      <listentry label="75%" value="3"/>
-      <listentry label="100%" value="4"/>
-      <listentry label="150%" value="5"/>
-      <listentry label="200%" value="6"/>
-    </list>
-    <list label="CD audio level" id="H" default="2">
-      <listentry label="Off" value="0"/>
-      <listentry label="25%" value="1"/>
-      <listentry label="50%" value="2"/>
-      <listentry label="75%" value="3"/>
-      <listentry label="100%" value="4"/>
-      <listentry label="150%" value="5"/>
-      <listentry label="200%" value="6"/>
-    </list>
-    <list label="ADPCM level" id="J" default="2">
-      <listentry label="Off" value="0"/>
-      <listentry label="25%" value="1"/>
-      <listentry label="50%" value="2"/>
-      <listentry label="75%" value="3"/>
-      <listentry label="100%" value="4"/>
-      <listentry label="150%" value="5"/>
-      <listentry label="200%" value="6"/>
-    </list>
-    <list label="Main volume" id="V" default="3">
-      <listentry label="25%" value="0"/>
-      <listentry label="50%" value="1"/>
-      <listentry label="75%" value="2"/>
-      <listentry label="100%" value="3"/>
-      <listentry label="150%" value="4"/>
-      <listentry label="200%" value="5"/>
-      <listentry label="300%" value="6"/>
-      <listentry label="400%" value="7"/>
-    </list>
+    <menu label="Screen">
+      <toggle label="CRT scanlines" id="L" default="0"/>
+      <toggle label="4:3 bars" id="B" default="1"/>
+      <list label="Overscan" id="O" default="0">
+        <listentry label="Hidden" value="0"/>
+        <listentry label="Visible" value="1"/>
+      </list>
+      <list label="Border" id="C" default="0">
+        <listentry label="Original" value="0"/>
+        <listentry label="Black" value="1"/>
+      </list>
+      <list label="Sprites per line" id="X" default="0">
+        <listentry label="Normal" value="0"/>
+        <listentry label="Extra" value="1"/>
+      </list>
+    </menu>
+    <menu label="Mixer (16 = 100%)">
+      <range label="Main volume" id="V" min="0" max="64" default="16"/>
+      <range label="PSG" id="G" min="0" max="32" default="16"/>
+      <range label="CD audio" id="H" min="0" max="32" default="8"/>
+      <range label="ADPCM" id="J" min="0" max="32" default="8"/>
+    </menu>
+    <menu label="Controller">
+      <list label="Pad" id="F" default="0">
+        <listentry label="2 Buttons" value="0"/>
+        <listentry label="2 Turbo" value="1"/>
+        <listentry label="6 Buttons" value="2"/>
+      </list>
+      <toggle label="Turbo Tap" id="T" default="0"/>
+    </menu>
     <button label="Reset" action="reset_hide"/>
   </menu>
+
 </config>
