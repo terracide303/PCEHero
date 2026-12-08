@@ -1,6 +1,6 @@
 // pcecd_link.cpp: the layer below MiSTer's CD drive on the RP2350 (FPGA-Companion firmware, FreeRTOS): files through FatFs, the HPS bus to the FPGA through SPI target 5 (rtl/cd/cd_spi.vhd).
-// Built into the FPGA-Companion firmware for the RP2350 (PICO2) with Pico SDK 2.2.0 + TinyUSB 0.20.0, 2026-12-03; never run on a board. Written against the FPGA-Companion sources (src/mcu_hw.h, FatFs `ff.h`, FreeRTOS) and
-// for syntax where possible. Before it is trusted it needs the board.
+// Built into the FPGA-Companion firmware for the RP2350 (PICO2) with Pico SDK 2.2.0 + TinyUSB 0.20.0. Board-tested on the Icepi Zero 45F (2026-12): CD games with CD audio, 99 tracks, saves.
+// Written against the FPGA-Companion sources (src/mcu_hw.h, FatFs).
 //
 // SPI messages of target 5 (see rtl/cd/cd_spi.vhd):
 //   GET    : 5, 0, dummy -> counter, then 14 bytes (seven words, low byte first)      SET: 5, 1, status, message, flags, 0
