@@ -61,7 +61,8 @@ entity pce_scaler_crt is
         k_phase   : out std_logic;                      -- 0 = first output row of the source line, 1 = second
         k_use     : out std_logic;                      -- this pixel is a picture pixel of a row that began with crt_en on
         dbg_wr_dot, dbg_dot : out unsigned(9 downto 0);   -- the writer's dot and the reader's dot (testbench: the reader must never read the word being written); left open in the builds
-        dbg_in_win : out std_logic
+        dbg_in_win : out std_logic;
+        pillar    : in  std_logic := '0'    -- (added to this old copy only so that the current bench compiles; it is not used)
     );
 end entity;
 
