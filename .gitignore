@@ -9,3 +9,4 @@ firmware/pcecd/host/test_pcecd
 rtl/p6/gen/
 rtl/p7/gen/
 rtl/p8/gen/
+rtl/p7/gen_sw/
