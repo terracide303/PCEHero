@@ -64,6 +64,18 @@ entity pcehero_p8_core is
         cd_int   : out std_logic;
         ac_menu   : in  std_logic := '0';               -- the OSD toggle "Arcade Card": ORed with the MCU's ENABLE bit 1
         cd_en_mcu : out std_logic;                      -- the MCU's CD-unit-on flag (cd_spi command 4)
+        -- the backup memory of the CD unit (rtl/cd/pce_brm.v lives in the top): the core's port, and the MCU's port from cd_spi
+        brm_a_o   : out std_logic_vector(10 downto 0);
+        brm_di_o  : out std_logic_vector(7 downto 0);
+        brm_we_o  : out std_logic;
+        brm_do_i  : in  std_logic_vector(7 downto 0) := (others => '0');
+        brm_mwa_o : out std_logic_vector(10 downto 0);
+        brm_mwd_o : out std_logic_vector(7 downto 0);
+        brm_mwe_o : out std_logic;
+        brm_mra_o : out std_logic_vector(10 downto 0);
+        brm_mrd_i : in  std_logic_vector(7 downto 0) := (others => '0');
+        brm_dirty_i : in std_logic := '0';
+        brm_dclr_o  : out std_logic;
         -- sound (16-bit signed, at the core's own rates; no mixer or output stage yet)
         cdda_l, cdda_r, adpcm_o, psg_l, psg_r : out signed(15 downto 0)
     );
@@ -91,9 +103,6 @@ architecture rtl of pcehero_p8_core is
     signal vram      : vram_t := (others => (others => '0'));
 
     -- unused core outputs
-    signal brm_a     : std_logic_vector(10 downto 0);
-    signal brm_di    : std_logic_vector(7 downto 0);
-    signal brm_we    : std_logic;
     signal rom_clken : std_logic;
     signal gg_avail  : std_logic;
     signal ext_ram_a : std_logic_vector(21 downto 0);
@@ -168,7 +177,7 @@ begin
             RESET => reset_s, COLD_RESET => reset_s, CLK => clk,
             ROM_RD => rom_rd, ROM_RDY => rdy_all, ROM_A => rom_a, ROM_DO => rom_do,
             ROM_SZ => rom_sz, ROM_POP => '0', ROM_CLKEN => rom_clken,   -- ROM_POP as PCEHeroTN: '1' would put $40-$7F (big HuCards, Super CD RAM) on a 32 KB RAM
-            BRM_A => brm_a, BRM_DI => brm_di, BRM_DO => x"00", BRM_WE => brm_we,
+            BRM_A => brm_a_o, BRM_DI => brm_di_o, BRM_DO => brm_do_i, BRM_WE => brm_we_o,
             VRAM0_A => vram0_a, VRAM0_DO => vram0_do, VRAM0_RD => vram0_rd,
             VRAM0_WE => vram0_we, VRAM0_DI => vram0_di,
             VRAM1_A => vram1_a, VRAM1_DO => open, VRAM1_RD => vram1_rd,
@@ -200,7 +209,8 @@ begin
         port map (clk => clk, reset => reset_s, in_strobe => cd_strobe, in_start => cd_start, in_data => cd_to, out_data => cd_from, cd_int => cd_int,
                   cd_comm => cdl_comm, cd_comm_send => cdl_comm_send, cd_dout => cdl_dout, cd_dout_send => cdl_dout_send, cd_dat_req => cdl_data_end, cd_reset_req => cdl_reset,
                   fast_seek => '0', fifo_half => '0', cd_stat => cdl_stat, cd_msg => cdl_msg, cd_stat_get => cdl_stat_get, cd_dout_req => cdl_dout_req, cd_region => cdl_region,
-                  cd_en => cd_en_mcu, ac_en => ac_en_s, cd_data => cdl_data, cd_data_wr => cdl_wr, cd_audio_wr => cdl_audio_wr, cd_subcd_wr => cdl_subcd_wr, cd_dm => cdl_dm);
+                  cd_en => cd_en_mcu, ac_en => ac_en_s, cd_data => cdl_data, cd_data_wr => cdl_wr, cd_audio_wr => cdl_audio_wr, cd_subcd_wr => cdl_subcd_wr, cd_dm => cdl_dm,
+                  brm_dirty => brm_dirty_i, brm_wa => brm_mwa_o, brm_wd => brm_mwd_o, brm_we => brm_mwe_o, brm_ra => brm_mra_o, brm_rd => brm_mrd_i, brm_dirty_clr => brm_dclr_o);
 
     xr_a  <= ext_ram_a;
     xr_ce <= ext_ram_ce; xr_rd <= ext_ram_rd; xr_wr <= ext_ram_wr;

@@ -77,6 +77,9 @@ module pcehero_p6_top (
 
     // ---- CD drive link: cd_spi is inside the core part (VHDL) ----
     wire cd_en_mcu;
+    // ---- backup memory of the CD unit (2 KB in logic cells, rtl/cd/pce_brm.v): the core's port and the MCU's (cd_spi commands 5, 6)
+    wire [10:0] brm_a, brm_mwa, brm_mra; wire [7:0] brm_di, brm_do, brm_mwd, brm_mrd; wire brm_we, brm_mwe, brm_dirty, brm_dclr;
+    pce_brm brm (.clk(clk_sys), .a(brm_a), .di(brm_di), .we(brm_we), .dout(brm_do), .m_wa(brm_mwa), .m_wd(brm_mwd), .m_we(brm_mwe), .m_ra(brm_mra), .m_rd(brm_mrd), .dirty_clr(brm_dclr), .dirty(brm_dirty));
     // CD_EN: on when the MCU says a disc is mounted; off again when it says so, or when a HuCard / System Card image starts to stream (so the order is: System Card first, then the .cue)
     reg cd_en_d = 0, ld_prev = 0, cd_on = 0;
     always @(posedge clk_sys) begin
@@ -100,6 +103,8 @@ module pcehero_p6_top (
                           .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(rom_rdy), .rom_sz(rom_bytes[23:16]),
                           .cd_en(cd_on), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
                           .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu),
+        .brm_a_o(brm_a), .brm_di_o(brm_di), .brm_we_o(brm_we), .brm_do_i(brm_do),
+        .brm_mwa_o(brm_mwa), .brm_mwd_o(brm_mwd), .brm_mwe_o(brm_mwe), .brm_mra_o(brm_mra), .brm_mrd_i(brm_mrd), .brm_dirty_i(brm_dirty), .brm_dclr_o(brm_dclr),
                           .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
     // CRT-Lite beam kernel behind the scaler (menu toggle "CRT scanlines"): rtl/video/pce_crtlite_out.v, kernel crt_lite_px.v (vendored from PCEHeroTN / CRTLiteTN)
     

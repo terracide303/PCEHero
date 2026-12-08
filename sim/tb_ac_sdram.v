@@ -28,11 +28,14 @@ module tb_ac_sdram;
     assign rom_do = rom[rom_a[12:0]];
     reg rdy_m = 0, rdy_s = 0; always @(posedge clk_sys) begin rdy_m <= ready; rdy_s <= rdy_m; end
     wire hold = ~rdy_s;                                         // the core waits for the SDRAM, as the real top waits for the image
+    wire [10:0] brm_a, brm_mwa, brm_mra; wire [7:0] brm_di, brm_do, brm_mwd, brm_mrd; wire brm_we, brm_mwe, brm_dirty, brm_dclr;
     pcehero_p8_core core (.clk(clk_sys), .clk_pix(clk_pix), .locked(1'b1), .hold(hold), .led(led), .uart_tx(uart_tx), .px_rgb(px_rgb), .px_de(px_de), .px_hs(px_hs), .px_vs(px_vs),
         .px_row(px_row), .px_last(px_last), .joy_out(joy_out), .joy_in(4'hF), .rom_rd(rom_rd), .rom_a(rom_a), .rom_do(rom_do), .rom_rdy(1'b1), .rom_sz(8'h04),
         .cd_en(cd_en_mcu), .xr_ce(xr_ce), .xr_rd(xr_rd), .xr_wr(xr_wr), .xr_a(xr_a), .xr_do(xr_do), .xr_di(xr_di), .xr_cpu_ce(xr_cpu_ce), .xr_rdy(xr_rdy),
         .crt_en(1'b0), .cd_strobe(cd_strobe), .cd_start(cd_start), .cd_to(cd_to), .cd_from(cd_from), .cd_int(cd_int), .cd_en_mcu(cd_en_mcu), .ac_menu(1'b0),
-        .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r));
+        .cdda_l(cdda_l), .cdda_r(cdda_r), .adpcm_o(adpcm_o), .psg_l(psg_l), .psg_r(psg_r),
+        .brm_a_o(brm_a), .brm_di_o(brm_di), .brm_we_o(brm_we), `ifdef BRMOFF .brm_do_i(8'h00) `else .brm_do_i(brm_do) `endif, .brm_mwa_o(brm_mwa), .brm_mwd_o(brm_mwd), .brm_mwe_o(brm_mwe), .brm_mra_o(brm_mra), .brm_mrd_i(brm_mrd), .brm_dirty_i(brm_dirty), .brm_dclr_o(brm_dclr));
+    pce_brm brm (.clk(clk_sys), .a(brm_a), .di(brm_di), .we(brm_we), .dout(brm_do), .m_wa(brm_mwa), .m_wd(brm_mwd), .m_we(brm_mwe), .m_ra(brm_mra), .m_rd(brm_mrd), .dirty_clr(brm_dclr), .dirty(brm_dirty));
     `ifdef CACHE4
     pce_ram_sdram4 #(.RV_WAIT(`RVW)) ramc (
 `elsif CACHE
@@ -71,14 +74,18 @@ module tb_ac_sdram;
     reg [8*9-1:0] exp [0:31];
     function [7:0] hexd(input integer n); hexd = n < 10 ? 48 + n : 55 + n; endfunction
     initial begin
-`ifdef EXEC
+`ifdef BRM
+        exp[0] = "0000:00FF"; exp[1] = "0001:00FF"; exp[2] = "0002:00FF";
+`elsif EXEC
         exp[0] = "0000:00AA";
 `elsif NOAC
         exp[0] = "0000:0000"; exp[1] = "0001:0001"; exp[2] = "0002:0000"; exp[3] = "0003:00FF"; exp[4] = "0004:00FF"; exp[5] = "0005:0078"; exp[6] = "0006:0000"; exp[7] = "0007:FFFF"; exp[8] = "0008:FFFF"; exp[9] = "0009:FFFF"; exp[10] = "000A:FFFF"; exp[11] = "000B:0000"; exp[12] = "000C:0000"; exp[13] = "000D:0000";   // card off (shift unit and ports read the empty bus $FF): id byte FF, no real matches (the one match in word 1 is X = $5A, where X xor $A5 = $FF = the empty bus), the window page $40 is a ROM mirror (first ROM byte $78), CD RAM still fine
 `else
         exp[0] = "0000:00FF"; exp[1] = "0001:00FF"; exp[2] = "0002:0010"; exp[3] = "0003:00FF"; exp[4] = "0004:0051"; exp[5] = "0005:0005"; exp[6] = "0006:00FF"; exp[7] = "0007:6780"; exp[8] = "0008:2345"; exp[9] = "0009:7802"; exp[10] = "000A:3456"; exp[11] = "000B:0010"; exp[12] = "000C:0010"; exp[13] = "000D:0010";   // make_ac_rom.py
 `endif
-`ifdef EXEC
+`ifdef BRM
+        for (i = 3; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
+`elsif EXEC
         for (i = 1; i < 32; i = i + 1) begin exp[i] = "0000:0000"; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
 `else
         for (i = 14; i < 32; i = i + 1) begin exp[i] = BEEF; exp[i][8*9-1 -: 8] = 48; exp[i][8*9-9 -: 8] = 48; exp[i][8*9-17 -: 8] = hexd(i / 16); exp[i][8*9-25 -: 8] = hexd(i % 16); end
@@ -96,6 +103,15 @@ module tb_ac_sdram;
             done = 1;
             for (i = 0; i < 32; i = i + 1) if (lines[i] !== exp[i]) begin errs = errs + 1; if (errs < 6) $display("FAIL: line %0d = %0s want %0s", i, lines[i], exp[i]); end
             $display("lines: %0s %0s %0s %0s %0s %0s %0s", lines[0], lines[1], lines[2], lines[3], lines[4], lines[5], lines[6]);
+`ifdef BRM
+            // the MCU's copy of the memory must hold what the core wrote (cd_spi reads this copy)
+            for (i = 0; i < 255; i = i + 1) begin
+                if (brm.mem_mcu[i] !== ((i ^ 8'h5C) & 8'hFF)) begin errs = errs + 1; if (errs < 6) $display("FAIL: MCU copy A[%0d] = %h", i, brm.mem_mcu[i]); end
+                if (brm.mem_mcu[16'h700 + i] !== ((i ^ 8'hA3) & 8'hFF)) begin errs = errs + 1; if (errs < 6) $display("FAIL: MCU copy B[%0d] = %h", i, brm.mem_mcu[16'h700 + i]); end
+            end
+            if (!brm_dirty) begin errs = errs + 1; $display("FAIL: dirty flag not set after the core's writes"); end
+            $display("backup memory: MCU copy checked, dirty = %b", brm_dirty);
+`endif
             $display("stall: card RAM %0d accesses, %0d clk_sys waiting (%0d per access); CD RAM %0d accesses, %0d waiting (%0d per access)", acc_ac, stl_ac, acc_ac ? stl_ac / acc_ac : 0, acc_cd, stl_cd, acc_cd ? stl_cd / acc_cd : 0);
             $display("finished at %0t ns", $time / 1000);
             $display("CD AC SDRAM CORE SIM: %0s", errs == 0 ? "PASS" : "FAIL");

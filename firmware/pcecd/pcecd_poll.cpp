@@ -93,3 +93,76 @@ void pce_cd_poll(uint32_t now_ms)
 	}
 	(void)has_command; (void)reading_step;
 }
+
+// ---------------------------------------------------------------- backup memory
+static const PceBrmOps *brm_ops = 0;
+static char brm_path[256] = "";
+static uint8_t brm_buf[PCE_BRM_SIZE];
+static int brm_pending = 0;
+static uint32_t brm_since = 0, brm_next = 0;
+
+void pce_brm_init(const PceBrmOps *ops) { brm_ops = ops; brm_path[0] = 0; brm_pending = 0; }
+
+static void brm_set_pointer(uint16_t addr)
+{
+	brm_ops->spi_begin(); brm_ops->spi_tx(5); brm_ops->spi_tx(5); brm_ops->spi_tx(addr & 0xFF); brm_ops->spi_tx((addr >> 8) & 7); brm_ops->spi_end();
+}
+static void brm_write(uint16_t addr, const uint8_t *buf, int n)
+{
+	brm_ops->spi_begin(); brm_ops->spi_tx(5); brm_ops->spi_tx(5); brm_ops->spi_tx(addr & 0xFF); brm_ops->spi_tx((addr >> 8) & 7);
+	for (int i = 0; i < n; i++) brm_ops->spi_tx(buf[i]);
+	brm_ops->spi_end();
+}
+static void brm_read(uint16_t addr, uint8_t *buf, int n)        // starting this command also clears the FPGA's dirty flag
+{
+	brm_set_pointer(addr);
+	brm_ops->spi_begin(); brm_ops->spi_tx(5); brm_ops->spi_tx(6); brm_ops->spi_tx(0);                // dummy byte: the FPGA loads byte 0
+	for (int i = 0; i < n; i++) buf[i] = brm_ops->spi_tx(0);
+	brm_ops->spi_end();
+}
+static int brm_dirty()
+{
+	brm_ops->spi_begin(); brm_ops->spi_tx(5); brm_ops->spi_tx(3); brm_ops->spi_tx(0);                // STATUS: dummy, request counter, flags
+	brm_ops->spi_tx(0); uint8_t flags = brm_ops->spi_tx(0);
+	brm_ops->spi_end();
+	return (flags >> 1) & 1;
+}
+static void brm_make_path(const char *cue, char *out, int n)
+{
+	strncpy(out, cue, n - 1); out[n - 1] = 0;
+	char *dot = strrchr(out, '.'), *slash = strrchr(out, '/');
+	if (dot && (!slash || dot > slash)) *dot = 0;
+	strncat(out, ".sav", n - strlen(out) - 1);
+}
+
+void pce_brm_flush()
+{
+	if (!brm_ops || !brm_path[0]) return;
+	brm_read(0, brm_buf, PCE_BRM_SIZE);
+	brm_ops->file_write(brm_path, brm_buf, PCE_BRM_SIZE);
+	brm_pending = 0;
+}
+
+void pce_brm_mount(const char *cue_path)
+{
+	if (!brm_ops) return;
+	if (brm_path[0] && brm_dirty()) pce_brm_flush();               // the old disc's saves first
+	brm_path[0] = 0; brm_pending = 0;
+	if (!cue_path || !cue_path[0]) return;
+	brm_make_path(cue_path, brm_path, sizeof(brm_path));
+	memset(brm_buf, 0, PCE_BRM_SIZE);
+	brm_ops->file_read(brm_path, brm_buf, PCE_BRM_SIZE);
+	brm_write(0, brm_buf, PCE_BRM_SIZE);
+	brm_read(0, brm_buf, 1);                                        // clears the dirty flag: what was just loaded is not a change
+}
+
+void pce_brm_poll(uint32_t now_ms)
+{
+	if (!brm_ops || !brm_path[0]) return;
+	if ((int32_t)(now_ms - brm_next) < 0) return;
+	brm_next = now_ms + 100;
+	if (brm_dirty()) {
+		if (!brm_pending) { brm_pending = 1; brm_since = now_ms; }
+		else if ((int32_t)(now_ms - brm_since) >= 1000) pce_brm_flush();
+	} else brm_pending = 0;
+}

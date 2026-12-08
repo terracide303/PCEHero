@@ -9,6 +9,8 @@
 --   2  DATA    MCU writes: channel byte (2 data, 3 audio, 4 subcode), header word (length low, then bit 15 = data mode flag and length bits 14:8), then `length` bytes. Each byte goes to the CD block
 --              with the strobe of its channel.
 --   3  STATUS  MCU reads: one dummy byte, then the request counter, then flags (bit 0: the CD block's data FIFO is half full).
+--   5  BRM_SET MCU writes: address low byte, address high byte (3 bits), then any number of data bytes: byte n goes to the backup memory at address + n (the address pointer then stays after the last byte).
+--   6  BRM_GET MCU reads: one dummy byte, then the backup memory bytes from the address pointer on (pointer + 1 after each byte). Starting this command clears the `dirty` flag.
 --   4  ENABLE  MCU writes 1 byte: bit 1 = the Arcade Card is on (AC_EN of the core, phase 8; older firmware sends bit 1 = 0), bit 0 = the CD unit is on (CD_EN of the core: a CD is mounted and the System Card is loaded). Kept across the FPGA's own resets and also accepted while the FPGA is in reset; only the MCU changes it.
 -- cd_int stays low-active-free: it is high while the request counter has changed since the MCU last read it with GET or STATUS.
 --
@@ -46,7 +48,15 @@ entity cd_spi is
         cd_data_wr   : out std_logic;
         cd_audio_wr  : out std_logic;
         cd_subcd_wr  : out std_logic;
-        cd_dm        : out std_logic
+        cd_dm        : out std_logic;
+        -- the backup memory of the CD unit (pce_brm.v); all optional
+        brm_dirty    : in  std_logic := '0';                 -- STATUS bit 1: the core wrote the backup memory since the MCU last started reading it
+        brm_wa       : out std_logic_vector(10 downto 0) := (others => '0');
+        brm_wd       : out std_logic_vector(7 downto 0) := (others => '0');
+        brm_we       : out std_logic;
+        brm_ra       : out std_logic_vector(10 downto 0);
+        brm_rd       : in  std_logic_vector(7 downto 0) := (others => '0');   -- the byte at brm_ra, one clock later
+        brm_dirty_clr : out std_logic
     );
 end entity;
 
@@ -67,7 +77,9 @@ architecture rtl of cd_spi is
     signal out_r     : std_logic_vector(7 downto 0) := (others => '0');
     signal en_r      : std_logic := '0';
     signal ac_r      : std_logic := '0';
+    signal brm_ptr   : unsigned(10 downto 0) := (others => '0');
 begin
+    brm_ra <= std_logic_vector(brm_ptr);
     cd_en    <= en_r;
     ac_en    <= ac_r;
     out_data <= out_r;
@@ -94,7 +106,7 @@ begin
     begin
         if rising_edge(clk) then
             -- one-clock pulses to the CD block
-            cd_stat_get <= '0'; cd_dout_req <= '0'; cd_data_wr <= '0'; cd_audio_wr <= '0'; cd_subcd_wr <= '0';
+            cd_stat_get <= '0'; cd_dout_req <= '0'; cd_data_wr <= '0'; cd_audio_wr <= '0'; cd_subcd_wr <= '0'; brm_we <= '0'; brm_dirty_clr <= '0';
 
             if reset = '1' then
                 req_cnt <= (others => '0'); req_seen <= (others => '0'); state <= 0; command <= (others => '0');
@@ -117,6 +129,7 @@ begin
                 if in_strobe = '1' then
                     if in_start = '1' then
                         command <= in_data; state <= 0; out_r <= (others => '0');
+                        if in_data = x"06" then brm_dirty_clr <= '1'; end if;
                     else
                         if state /= 255 then state <= state + 1; end if;
                         if command = x"00" then                              -- GET: dummy byte (state 0), then the counter, then the words
@@ -127,7 +140,13 @@ begin
                             end if;
                         elsif command = x"03" then                           -- STATUS
                             if state = 0 then out_r <= std_logic_vector(req_cnt); req_seen <= req_cnt;
-                            elsif state = 1 then out_r <= "0000000" & fifo_half; end if;
+                            elsif state = 1 then out_r <= "000000" & brm_dirty & fifo_half; end if;
+                        elsif command = x"05" then                           -- BRM_SET: address low, address high, data bytes
+                            if state = 0 then brm_ptr(7 downto 0) <= unsigned(in_data);
+                            elsif state = 1 then brm_ptr(10 downto 8) <= unsigned(in_data(2 downto 0));
+                            else brm_wa <= std_logic_vector(brm_ptr); brm_wd <= in_data; brm_we <= '1'; brm_ptr <= brm_ptr + 1; end if;
+                        elsif command = x"06" then                           -- BRM_GET: every byte clocked loads the next one (the first, a dummy byte, loads byte 0)
+                            out_r <= brm_rd; brm_ptr <= brm_ptr + 1;
                         elsif command = x"01" then                           -- SET: status, message, flags low, flags high
                             if state = 0 then s_stat <= in_data;
                             elsif state = 1 then s_msg <= in_data;

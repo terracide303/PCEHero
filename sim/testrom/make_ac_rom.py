@@ -105,6 +105,37 @@ if EXEC2:
     out = [a for a in sys.argv[1:] if not a.startswith("--")]
     open(out[0] if out else "pcehero-acexec2.pce", "wb").write(rom); print("exec2 rom", len(c), "bytes"); sys.exit(0)
 
+BRM = "--brm" in sys.argv                                       # backup memory test (CD unit's 2 KB at page $F7): unlock it, write two 255-byte regions, read them back through the core
+if BRM:
+    def fillabs(addr, xor):
+        l = uid(); op(0xA2, 0x00); label(l); op(0x8A, 0x49, xor, 0x9D, addr & 255, addr >> 8, 0xE8, 0xE0, 0xFF); br(0xD0, l)
+    def checkabs(res, addr, xor):
+        l = uid(); k = uid(); stz(0x2010 + res); op(0xA2, 0x00)
+        label(l); op(0xBD, addr & 255, addr >> 8); sta(0x2030); op(0x8A, 0x49, xor); op(0xCD, 0x30, 0x20); br(0xD0, k); op(0xEE, 0x10 + res, 0x20); label(k); op(0xE8, 0xE0, 0xFF); br(0xD0, l)
+    op(0x78, 0xD4, 0xD8, 0xA9, 0xFF, 0x53, 0x01, 0xA9, 0xF8, 0x53, 0x02, 0xA2, 0xFF, 0x9A)
+    op(0x03, 0x05, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x00, 0x13, 0x00, 0x23, 0x00); op(0x03, 0x02)
+    for a in range(0x2010, 0x2020): stz(a)
+    lda_i(0x80); sta(0x1807)                                    # bit 7 = 1: unlock the backup memory (cd.vhd: BRAM_LOCK)
+    op(0xA9, 0xF7, 0x53, 0x04)                                  # MPR2 = page $F7 at $4000: the backup memory is its first 2 KB ($4000-$47FF)
+    fillabs(0x4000, 0x5C)                                       # region A: $4000..$40FE
+    fillabs(0x4700, 0xA3)                                       # region B: $4700..$47FE (top of the 2 KB)
+    checkabs(0, 0x4000, 0x5C)                                   # word 0 = matches in A
+    checkabs(1, 0x4700, 0xA3)                                   # word 1 = matches in B (a copy of A's address bits would show here)
+    checkabs(2, 0x4000, 0x5C)                                   # word 2 = A again after B was written (no aliasing)
+    label("res")
+    for src in (0x2010, 0x2011, 0x2012):
+        lda(src); sta(0x0002); stz(0x0003)
+    op(0xA2, 29)
+    label("pad"); lda_i(0xEF); sta(0x0002); lda_i(0xBE); sta(0x0003); op(0xCA); br(0xD0, "pad")
+    label("end"); br(0x80, "end")
+    for pos, nm in fix:
+        d = labels[nm] - (pos + 1)
+        assert -128 <= d <= 127, (nm, d)
+        c[pos] = d & 255
+    rom[0:len(c)] = bytes(c)
+    rom[0x1FE0:0x1FE1] = bytes([0x40]); rom[0x1FF6:0x2000] = struct.pack("<HHHHH", 0xFFE0, 0xFFE0, 0xFFE0, 0xFFE0, 0xE000)
+    out = [a for a in sys.argv[1:] if not a.startswith("--")]
+    open(out[0] if out else "pcehero-brm.pce", "wb").write(rom); print("brm rom", len(c), "bytes"); sys.exit(0)
 EXEC = "--exec" in sys.argv                                     # speed test: copy a 14-byte loop into CD RAM, run it from there (8 x 256 iterations), report $AA in word 0
 if EXEC:
     code = bytes([0xA0, 0x08, 0xA2, 0x00, 0xE8, 0xEA, 0xEA, 0xEA, 0xD0, 0xFA, 0x88, 0xD0, 0xF5, 0x60])   # LDY #8; outer: LDX #0; inner: INX NOP NOP NOP BNE inner; DEY; BNE outer; RTS

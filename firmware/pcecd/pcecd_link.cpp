@@ -9,6 +9,7 @@ extern "C" {
 #include <ff.h>
 #include <FreeRTOS.h>
 #include <task.h>
+#include <semphr.h>
 #include "../mcu_hw.h"          // FPGA-Companion src/mcu_hw.h (this folder is copied to src/pcecd)
 }
 #include <stdlib.h>
@@ -114,19 +115,50 @@ static int link_send_data(uint8_t *buf, int len, uint8_t index)
 	return 1;
 }
 
+// ---------------------------------------------------------------- backup memory (logic in pcecd_poll.cpp; the SPI bytes and the files are here)
+static void brm_spi_begin() { mcu_hw_spi_begin(); }        // (the logic sends the target byte 5 itself)
+static uint8_t brm_spi_tx(uint8_t b) { return (uint8_t)mcu_hw_spi_tx_u08(b); }
+static void brm_spi_end() { mcu_hw_spi_end(); }
+static int brm_file_read(const char *path, uint8_t *buf, int n)
+{
+	FIL *fp = (FIL*)pvPortMalloc(sizeof(FIL));
+	if (!fp) return 0;
+	memset(fp, 0, sizeof(FIL));
+	UINT got = 0;
+	if (f_open(fp, path, FA_OPEN_EXISTING | FA_READ) == FR_OK) { f_read(fp, buf, n, &got); f_close(fp); }
+	vPortFree(fp);
+	return (int)got;
+}
+static int brm_file_write(const char *path, const uint8_t *buf, int n)
+{
+	FIL *fp = (FIL*)pvPortMalloc(sizeof(FIL));
+	if (!fp) return 0;
+	memset(fp, 0, sizeof(FIL));
+	UINT put = 0; int ok = 0;
+	if (f_open(fp, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK) { ok = f_write(fp, buf, n, &put) == FR_OK && put == (UINT)n; if (f_close(fp) != FR_OK) ok = 0; }
+	vPortFree(fp);
+	return ok;
+}
+static SemaphoreHandle_t brm_lock = 0;           // the mount runs in the menu's task, the poll in the CD task: one backup memory transfer (several SPI transactions) at a time
+static const PceBrmOps brm_ops = { brm_spi_begin, brm_spi_tx, brm_spi_end, brm_file_read, brm_file_write };
+
 // ---------------------------------------------------------------- task
 static TaskHandle_t cd_task = 0;
 
 static void pce_cd_task(void *)
 {
 	for (;;) {
-		pce_cd_poll((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS));
+		uint32_t now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+		pce_cd_poll(now);
+		if (brm_lock && xSemaphoreTake(brm_lock, 0) == pdTRUE) { pce_brm_poll(now); xSemaphoreGive(brm_lock); }                               // the game changed the backup memory? save it to <cue>.sav
 		ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1));      // woken by the FPGA's interrupt (bit 4) or after 1 ms
 	}
 }
 
 void pcecd_start(void)
 {
+	brm_lock = xSemaphoreCreateMutex();
+	pce_brm_init(&brm_ops);
 	if (!cd_task) xTaskCreate(pce_cd_task, "pcecd", 4096, NULL, configMAX_PRIORITIES - 4, &cd_task);
 }
 
@@ -157,6 +189,7 @@ static void link_enable(int on)
 int pcecd_mount(const char *cue_path)                // from sdc_image_open() for the CD drive slot
 {
 	int ok = pce_cd_mount(cue_path, link_send_data);
+	if (brm_lock && xSemaphoreTake(brm_lock, pdMS_TO_TICKS(2000)) == pdTRUE) { pce_brm_mount(ok ? cue_path : ""); xSemaphoreGive(brm_lock); }                 // saves the old disc's backup memory, loads <cue>.sav into the FPGA
 	link_enable(ok && cue_path && cue_path[0]);
 	return ok;
 }

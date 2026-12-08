@@ -19,10 +19,24 @@ architecture sim of tb_cd_spi is
     signal data_sum, audio_sum : natural := 0;
     signal stat_pulses, dout_req_pulses : natural := 0;
     signal last_stat, last_msg : std_logic_vector(7 downto 0) := (others => '0');
+    -- backup memory model (what pce_brm.v does: registered read, a dirty flag set by the core's writes)
+    type mem_t is array (0 to 2047) of std_logic_vector(7 downto 0);
+    signal mem : mem_t := (others => (others => '0'));
+    signal brm_wa, brm_ra : std_logic_vector(10 downto 0);
+    signal brm_wd, brm_rd : std_logic_vector(7 downto 0) := (others => '0');
+    signal brm_we, brm_dirty_clr, brm_dirty, core_we : std_logic := '0';
 begin
+    process (clk) begin
+        if rising_edge(clk) then
+            if brm_we = '1' then mem(to_integer(unsigned(brm_wa))) <= brm_wd; end if;
+            brm_rd <= mem(to_integer(unsigned(brm_ra)));
+            if core_we = '1' then brm_dirty <= '1'; elsif brm_dirty_clr = '1' then brm_dirty <= '0'; end if;
+        end if;
+    end process;
     clk <= not clk after 10 ns;
     dut : entity work.cd_spi port map (clk, reset, in_strobe, in_start, in_data, out_data, cd_int, cd_comm, cd_comm_send, cd_dout, cd_dout_send, cd_dat_req, cd_reset_req, fast_seek, fifo_half,
-                                       cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_en, cd_data, cd_data_wr, cd_audio_wr, cd_subcd_wr, cd_dm);
+                                       cd_stat, cd_msg, cd_stat_get, cd_dout_req, cd_region, cd_en, cd_data => cd_data, cd_data_wr => cd_data_wr, cd_audio_wr => cd_audio_wr, cd_subcd_wr => cd_subcd_wr, cd_dm => cd_dm,
+                                       brm_dirty => brm_dirty, brm_wa => brm_wa, brm_wd => brm_wd, brm_we => brm_we, brm_ra => brm_ra, brm_rd => brm_rd, brm_dirty_clr => brm_dirty_clr);
     -- observers
     process (clk) begin
         if rising_edge(clk) then
@@ -95,6 +109,19 @@ begin
         reset <= '1'; wait for 100 ns; reset <= '0'; wait for 50 ns; check(cd_en = '1', "cd_en kept across a reset");
         byte(x"04", '1'); byte(x"00", '0'); wait for 40 ns; check(cd_en = '0', "cd_en off after ENABLE 0");
         reset <= '1'; wait for 50 ns; byte(x"04", '1'); byte(x"01", '0'); wait for 40 ns; check(cd_en = '1', "ENABLE is accepted while the core is in reset"); reset <= '0'; wait for 50 ns; check(cd_en = '1', "cd_en still on after the reset ends");
+        -- 6. backup memory: BRM_SET writes at an address (low, high), BRM_GET reads back from the pointer, the dirty flag follows the core's writes and is cleared by starting BRM_GET
+        byte(x"05", '1'); byte(x"10", '0'); byte(x"01", '0'); byte(x"A1", '0'); byte(x"A2", '0'); byte(x"A3", '0'); wait for 100 ns;
+        check(mem(16#110#) = x"A1" and mem(16#111#) = x"A2" and mem(16#112#) = x"A3", "BRM_SET wrote three bytes at 0x110");
+        check(mem(16#10F#) = x"00" and mem(16#113#) = x"00", "BRM_SET wrote nothing else");
+        byte(x"05", '1'); byte(x"10", '0'); byte(x"01", '0'); wait for 100 ns;                  -- address only: the pointer
+        byte(x"06", '1'); byte(x"00", '0'); rd(r); check(r = x"A1", "BRM_GET byte 0"); rd(r); check(r = x"A2", "BRM_GET byte 1"); rd(r); check(r = x"A3", "BRM_GET byte 2");
+        byte(x"05", '1'); byte(x"FE", '0'); byte(x"07", '0'); byte(x"11", '0'); byte(x"22", '0'); byte(x"33", '0'); wait for 100 ns;
+        check(mem(16#7FE#) = x"11" and mem(16#7FF#) = x"22" and mem(0) = x"33", "BRM_SET wraps from 0x7FF to 0");
+        check(brm_dirty = '0', "not dirty before the core writes");
+        wait until rising_edge(clk); core_we <= '1'; wait until rising_edge(clk); core_we <= '0'; wait for 40 ns;
+        byte(x"03", '1'); byte(x"00", '0'); rd(r); rd(r); check(r(1) = '1', "STATUS bit 1: dirty after a core write");
+        byte(x"06", '1'); byte(x"00", '0'); wait for 100 ns; check(brm_dirty = '0', "BRM_GET start clears dirty");
+        byte(x"03", '1'); byte(x"00", '0'); rd(r); rd(r); check(r(1) = '0', "STATUS bit 1 clear after BRM_GET");
         if bad = 0 then report "CD_SPI: PASS"; else report "CD_SPI: FAIL " & integer'image(bad); end if;
         std.env.stop; wait;
     end process;
