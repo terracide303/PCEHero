@@ -4,7 +4,7 @@
 -- One write port, one read port, one clock. Read is registered and returns
 -- the OLD contents when the same address is written in the same cycle. This
 -- is the shape yosys maps to a single DP16KD; a RAM with a second write port
--- falls back to flip-flops (docs/PHASE0-TOOLCHAIN-RESULTS.md, 2026-12-02).
+-- falls back to flip-flops (docs/dev/PHASE0-TOOLCHAIN-RESULTS.md, 2026-12-02).
 -- Written new for PCEHero; no upstream code.
 --
 library ieee;

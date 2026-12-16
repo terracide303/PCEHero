@@ -12,6 +12,6 @@ The core sources stay in PCEHeroTN; this repo holds only the patches (`patches/0
 - `testrom/pcehero-testpic.pce`: our own 8 KB test ROM (original code, no commercial game). `testrom/make_pic_rom.py` makes it: sixteen colour bars, a checker and a gradient tile (all four bit planes), eight overlapping sprites. It loads 1,408 words into VRAM (map, tiles, sprite patterns, sprite table), then loops.
 - `tools/gg_screenshot_compare.py ROM sim/frames/frame_N.txt`: runs the same ROM in Geargrafx (headless, via PCEStudio's `tools/ggmcp.py`, folder in `GGMCP_DIR`) and compares its screenshot pixel by pixel with a simulated frame. Exit 0 only when no pixel differs.
 - `tools/gg_vram_scan.py` compares the whole VRAM against a simulation dump; `tools/frames2png.py` makes PNGs and hashes from `sim/frames/`.
-- `results/`: the recorded hashes and comparisons (see `docs/PHASE0-TOOLCHAIN-RESULTS.md`). `results/testpic/` holds the test-picture run.
+- `results/`: the recorded hashes and comparisons (see `docs/dev/PHASE0-TOOLCHAIN-RESULTS.md`). `results/testpic/` holds the test-picture run.
 
 Gotchas: run GHDL with `--ieee-asserts=disable` (otherwise a metavalue warning every cycle fills the disk); GHDL-llvm cannot run processes that read internal signals by external name, so those were removed from the testbench copy; paths with spaces break yosys (the harness only needs relative names inside its work folder).

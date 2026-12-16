@@ -1,0 +1,93 @@
+PCEHero - port of the PC Engine / TurboGrafx-16 core to the Lattice ECP5 (Icepi Zero 45F)
+
+This repository is licensed GPL-3.0 (see LICENSE). Third-party code keeps its own licence and its own headers.
+The tables below say where each part comes from, what licence it has and what I found. Checked 2026-12-16 against
+the upstream repositories (the file listing of each repository on GitHub, and the file headers in this tree).
+Credits: CREDITS.md. How this project was made (AI disclosure): AI-DISCLOSURE.md.
+
+How used: IN TREE = copied into this repository. NOT IN TREE = not stored here; read from a core checkout or fetched
+at build time. "headerless" = the file has no licence or copyright header.
+
+----------------------------------------------------------------------------------------------------
+The PC Engine core (NOT IN TREE: the build scripts read it from a PCEHeroTN checkout, TN=...; only patches/ is here)
+----------------------------------------------------------------------------------------------------
+component                                 licence found                                          status
+----------------------------------------  -----------------------------------------------------  -------------------------------------------
+Torlus/FPGAPCE (Gregory Estrade, 2011-    README.txt: "Copyright (c) 2011-2013 Gregory Estrade.  OPEN. No licence file. The author died in
+  2013): the original PC Engine             All rights reserved". No LICENSE file in the repo.   July 2025; nobody to ask.
+MiSTer-devel/TurboGrafx16_MiSTer          No LICENSE file in the repository, GitHub shows no    OPEN. Most VHDL files are headerless.
+  (Sorgelig, srg320, greyrogue, Kitrinx,    licence. huc6202.vhd: "GPL version 2 or (at your    arcade.sv (Alexey Melnikov): GPL-3.0-or-
+  dshadoff): CPU HUC6280, PSG, CD block,    option) any later version" (Sorgelig, 2018).          later. Older internal notes said
+  Arcade Card, CEGen, huc6202                                                                      "GPL-2.0 on GitHub": I could not find that.
+mist-devel/TurboGrafx16_FPGA (MiST):      No LICENSE file at the top level of the repository;    OPEN. Headerless VHDL (huc6260, huc6270).
+  VDC huc6270, VCE huc6260, top level       its README names no licence.
+RndMnkIII/Analogizer_openfpga-pcengine,   GPL-2.0 (GitHub). docs/dev/SOURCES.md discusses them    Not used. Nothing was taken from them.
+  Mazamars312/openfpga-pcengine-cd          as a possible GPL-2.0 route.
+
+See docs/dev/SOURCES.md (2026-12-02) and docs/dev/PUBLISH-AUDIT.md for the details and the questions this raises.
+The patches in patches/ (0001 to 0011) are my own changes to those files; they only make sense next to the original.
+patches/sdpram.vhd is written new for this project.
+
+----------------------------------------------------------------------------------------------------
+In this repository
+----------------------------------------------------------------------------------------------------
+component                                 how       from                      licence (upstream)                      GPL-3.0 compatible
+----------------------------------------  --------  ------------------------  --------------------------------------  ----------------------
+rtl/sdram/sdram_cl2_3ch.v                 IN TREE   MiSTle-Dev/snescore       GPL-3.0 (snescore LICENSE); header:     yes
+                                                    src/sdram_cl2_3ch.v       nand2mario 2024, m1nl 2026
+rtl/sdram/sdram.sv                        IN TREE   MiSTle-Dev/NanoMig        header: "GPL-3 or later", Till          yes as the header says;
+                                                    src/misc/sdram.sv, via    Harbaum; the NanoMig repository has     NanoMig has no LICENSE
+                                                    my MSXHero                no LICENSE file                         file, see open point 1
+rtl/mistle/{mcu_spi,sysctrl,hid,          IN TREE   MiSTle-Dev/snescore       GPL-3.0 (snescore LICENSE). The files   yes
+  osd_u8g2,sd_card,sd_rw,sdcmd_ctrl,                src/mistle/               come from MiSTeryNano / NanoMig (Till
+  sector_dpram}.v                                                             Harbaum); sd_rw and sdcmd_ctrl are
+                                                                              WangXuan95's design
+rtl/mistle/pce_companion.v                IN TREE   derived from snescore's   GPL-3.0                                yes
+                                                    companion.v
+rtl/hdmi/ (hdmi, tmds_channel,            IN TREE   hdl-util/hdmi (Sameer     MIT OR Apache-2.0 (LICENSE-MIT and      yes (MIT chosen; text in
+  packet_*, audio_*, info frames)                   Puri), via MSXHero and    LICENSE-APACHE in the upstream repo;    licenses/MIT-hdmi.txt)
+                                                    PCEHeroTN                 GitHub shows no single licence)
+rtl/hdmi/serializer_ecp5_snes.sv          IN TREE   MiSTle-Dev/snescore       GPL-3.0                                 yes
+                                                    src/hdmi2/serializer.sv
+rtl/hdmi/serializer_ecp5.sv               IN TREE   my MSXHero                GPL-3.0 (same owner)                    yes
+rtl/hdmi/dvi_tx.sv, hdmi_audio_tx.sv      IN TREE   written for this project  GPL-3.0; the packet logic of            yes
+                                                                              hdmi_audio_tx follows hdl-util's hdmi.sv
+                                                                              (MIT OR Apache-2.0)
+rtl/video/crt_lite_px.v                   IN TREE   CRTLiteTN 0ea1f2b via     GPL-3.0 (same author as this            yes
+                                                    PCEHeroTN                 repository)
+rtl/input/joypad.v                        IN TREE   PCEHeroTN joypad.v        GPL-3.0 (same owner); its header says   yes
+                                                                              it was diffed against Torlus's
+                                                                              pce_top.vhd and other working cores
+rtl/sdram/sdram_model.v                   IN TREE   my MSXHero                GPL-3.0 (same owner)                    yes
+rtl/cd/ (cd_spi, FIFOs, pce_brm)          IN TREE   written for this project  GPL-3.0; the FIFOs replace Altera's      yes
+                                                                              scfifo/dcfifo wrappers of MiSTer's CD
+                                                                              block, same entity names
+firmware/pcecd/support/pcecd/             IN TREE   MiSTer-devel/Main_MiSTer  GPL-3.0 (Main_MiSTer LICENSE), copied   yes
+  pcecdd.cpp, pcecd.h, seektime.cpp                 f47acd3 (2026-11-16)      unchanged
+firmware/pcecd/ (the rest), apply.sh,     IN TREE   written for this project  GPL-3.0
+  fpga-companion-pcecd.patch
+FPGA-Companion (RP2350 firmware)          NOT IN    MiSTle-Dev/FPGA-Companion Apache-2.0 (GitHub)                     yes. Built from commit
+                                          TREE      at 47ca358 + my patch                                             47ca358 plus the patch
+rtl/mistle/pcehero_menu.hex               IN TREE   made by make_menu_hex.py  GPL-3.0; pcehero.xml is new for this   yes
+                                                    from pcehero.xml          project
+sim/testrom/*.pce                         IN TREE   written for this project  GPL-3.0; 8 KB test programs made by the   yes. No commercial game
+                                                                              make_*.py scripts next to them            data.
+
+All other files in rtl/, sim/ and firmware/ are written for this project (with Claude, see AI-DISCLOSURE.md)
+and are GPL-3.0. Files without an SPDX line have not been tagged yet.
+
+----------------------------------------------------------------------------------------------------
+Not copied, only read for ideas
+----------------------------------------------------------------------------------------------------
+MiSTle-Dev/MiniMig and MiSTle-Dev/snescore (pin files, clocks and top levels as examples), Alastair M. Robinson's
+PC Engine SDRAM controller and write-ups, other PC Engine cores. Test pictures were compared with Geargrafx in simulation.
+
+----------------------------------------------------------------------------------------------------
+Open points
+----------------------------------------------------------------------------------------------------
+1. NanoMig and MiSTeryNano have no LICENSE file. The files from them reach this repository by way of snescore, which is
+   GPL-3.0, so I publish them under GPL-3.0 like snescore does. The upstream authors have not confirmed it.
+2. The licence of the original PC Engine code (FPGAPCE, MiSTer and MiST TurboGrafx-16 cores) is not settled, see the
+   first table and docs/dev/SOURCES.md. The core VHDL is not in this repository, but the patches, the bitstream in
+   PCEHero-Release and PCEHeroTN-Beta's source zip are derived from it.
+3. "GPL-3.0" or "GPL-3.0-or-later" for my own files has not been decided (docs/dev/DECISIONS.md, 2026-11-24).

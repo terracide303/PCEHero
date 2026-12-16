@@ -2,7 +2,7 @@
 # Phase 2 build for the Icepi Zero 45F, open flow (OSS CAD Suite: yosys + GHDL plugin, nextpnr-ecp5).
 # Run from a work folder WITHOUT SPACES in its path that has the patched core sources laid out as in
 # core.files (src/*.vhd and src/core/*.vhd: PCEHeroTN's rtl/ and source/ files with patches/0002 to 0006 and
-# patches/sdpram.vhd applied; see docs/PHASE0-TOOLCHAIN-RESULTS.md) and a p2/ folder holding the files next to this script.
+# patches/sdpram.vhd applied; see docs/dev/PHASE0-TOOLCHAIN-RESULTS.md) and a p2/ folder holding the files next to this script.
 # Not run from the repo itself: the core sources are not in this repo. OSS_CAD = the suite's folder.
 set -e
 export GHDL_PREFIX="$OSS_CAD/lib/ghdl"; export PATH="$OSS_CAD/bin:$PATH"
