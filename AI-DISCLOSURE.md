@@ -29,8 +29,8 @@ I only say that something works when I have seen it work on my board. The Status
 
 ## The commits are the record
 
-Before the clean-up for publication this repository had 171 commits. 167 of them carry a `Co-Authored-By: Claude` line; the other four only changed notes in `docs/`. So the history shows which changes Claude worked on, and the four that it did not are small. I would rather you can check it than take my word for it. `git log --format=%B | grep -c '^Co-Authored-By: Claude'` counts them.
+This repository has 115 commits. 114 of them carry a `Co-Authored-By: Claude` line; the other one is small. So the history shows which changes Claude worked on. I would rather you can check it than take my word for it. `git log --format=%B | grep -c '^Co-Authored-By: Claude'` counts them.
 
 ## If you do not want AI-assisted work
 
-That is fair. You do not have to use it. The licences are in [NOTICE](NOTICE) and the `licenses` folder, so you can read exactly what it is. The documents in `docs/dev/` were written with Claude as well. Earlier working notes were taken out of the current tree, but they are still in the history of this repository.
+That is fair. You do not have to use it. The licences are in [NOTICE](NOTICE) and the `licenses` folder, so you can read exactly what it is. The documents in `docs/dev/` were written with Claude as well. Working notes (plans, task boards) are not part of this repository.

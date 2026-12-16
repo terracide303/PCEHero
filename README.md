@@ -94,4 +94,4 @@ These are ports. I did not invent any of this. The PC Engine core grows from [To
 
 I use Claude, Anthropic's AI (through Claude Code), wherever I can to get more cores onto this platform. Claude wrote most of the code, the tests and these pages: by my estimate roughly 80% of the work. I decide what gets built, I run the builds on real hardware, I test as well as I can, and I correct what is wrong. I say that something works only when I have seen it work on my board, and the [Status](#status) section keeps what I have seen apart from what I have not. AI-written code can contain mistakes that I did not catch, so please tell me when something is wrong.
 
-The commits show how much Claude did. Of the 171 commits that existed when this page was written, 167 carry a `Co-Authored-By: Claude` line; the other four only changed notes. Full text: [AI-DISCLOSURE.md](AI-DISCLOSURE.md).
+The commits show how much Claude did. Of the 115 commits, 114 carry a `Co-Authored-By: Claude` line. Full text: [AI-DISCLOSURE.md](AI-DISCLOSURE.md).

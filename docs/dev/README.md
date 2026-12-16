@@ -12,4 +12,4 @@ User guides (install, menu, controls, games) are in [PCEHero-Release](https://gi
 
 Scripts and tests are in `rtl/`, `sim/` and `firmware/`. Each has a usage line at the top. The licences of the code the port starts from are listed in [NOTICE](../../NOTICE).
 
-Earlier working notes (plans, a board log, decisions) are no longer in the current tree. They are still in the history of this repository.
+Working notes (plans, task boards, decisions) are not part of this repository.
