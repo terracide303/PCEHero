@@ -18,7 +18,7 @@
 // happens here, so a host stores 9 bits a dot, not 24 (bit-exact: the model
 // widens the same way).
 //
-// Fixed-point contract (unchanged, see crt_lite.v and DECISIONS.md D8/D10):
+// Fixed-point contract (unchanged, see crt_lite.v):
 //   widen {v,v,v[2:1]} ; luma (5R+9G+2B)>>4 ; bucket luma>>2 ;
 //   kernel (Wp*p + Wo*o + Wn*n)>>8 ; black acc<8 ? 0 : acc-8 ;
 //   level CRT_LEVEL[min(acc,1023)]

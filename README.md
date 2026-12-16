@@ -19,7 +19,7 @@ This repository never contains game ROMs, the System Card, disc images or bitstr
 
 Version 1.0 is out, as a bitstream in PCEHero-Release. These things I have seen working on my board (Icepi Zero 45F on the MiSTle carrier, RP2350): HuCard games, the System Card v3.0 and CD games with CD audio (Rondo of Blood, Garou Densetsu 2 and Special with the Arcade Card), saves of CD games in a `.sav` file next to the `.cue`, CRT-Lite scanlines, USB gamepads and the menu with its Screen, Mixer and Controller pages.
 
-The build on the board and in the release is called p8_pad5_s8. nextpnr reports 42.21 MHz for the system clock against a target of 42.86 MHz, so timing is about 1.5 percent short and the core runs anyway. It uses 56 percent of the logic, 108 of 108 block RAMs and 31 of 72 multipliers (numbers from my notes of 2026-12-08, [docs/dev/RESUME_HERE.md](docs/dev/RESUME_HERE.md)).
+The build on the board and in the release is called p8_pad5_s8. nextpnr reports 42.21 MHz for the system clock against a target of 42.86 MHz, so timing is about 1.5 percent short and the core runs anyway. It uses 56 percent of the logic, 108 of 108 block RAMs and 31 of 72 multipliers (nextpnr numbers of 2026-12-08, see also [docs/dev/HARDWARE-NOTES.md](docs/dev/HARDWARE-NOTES.md)).
 
 Not in 1.0: SuperGrafx, the original MiSTer colours, more than two players, a mouse. For SuperGrafx I did a place-and-route trial on the 45F (HuCard games only, nothing run): it used 92 of 108 block RAMs, about 104 with the full work RAM, and the CD build alone uses 100. So I'm leaving it for a bigger FPGA. A sound problem where the sound sometimes did not start has a fix in the build, but I'm still watching it. I haven't tagged the commit that matches the released bitstream yet.
 
@@ -45,7 +45,7 @@ OSS_CAD=/path/to/oss-cad-suite sh rtl/p8/build_p8.sh /tmp/work    # synthesis, n
 openFPGALoader -b icepi-zero --write-flash /tmp/work/p8/p8.bit
 ```
 
-Timing is seed luck. The core's longest path is the HuC6280 microcode RAM into the address logic, and most seeds end between 41 and 43 MHz against 42.86. `rtl/mkseeds.sh` runs several seeds; it was written for my machine, read it before using it. The step by step notes are in [docs/dev/BOARD-DAY.md](docs/dev/BOARD-DAY.md).
+Timing is seed luck. The core's longest path is the HuC6280 microcode RAM into the address logic, and most seeds end between 41 and 43 MHz against 42.86. `rtl/mkseeds.sh` runs several seeds; it was written for my machine, read it before using it. Notes on the board, loading and timing are in [docs/dev/HARDWARE-NOTES.md](docs/dev/HARDWARE-NOTES.md), and the CD design is in [docs/dev/CD-DESIGN.md](docs/dev/CD-DESIGN.md).
 
 The RP2350 firmware is FPGA-Companion at commit 47ca358 plus the CD drive: `sh firmware/apply.sh /path/to/FPGA-Companion`, then a normal Pico SDK build for the PICO2 board. The drive code of MiSTer's TurboGrafx-16 CD is inside, unchanged. `make -C firmware/pcecd/host test` runs the drive code on a PC against a generated disc.
 
@@ -70,7 +70,7 @@ sh sim/run-all-quick.sh                                                    # all
 | `firmware/` | the CD drive for the RP2350 and the patch for FPGA-Companion |
 | `sim/` | testbenches, test ROMs, recorded results, the one-command scripts |
 | `licenses/` | licence texts of the third-party code (see [NOTICE](NOTICE)) |
-| `docs/dev/` | developer notes, plans, measurements; index with a public yes/no per file in [docs/dev/README.md](docs/dev/README.md) |
+| `docs/dev/` | developer documentation: CD design, hardware notes, toolchain measurements; index in [docs/dev/README.md](docs/dev/README.md) |
 
 ## Contributing
 

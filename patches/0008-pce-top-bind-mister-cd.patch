@@ -1,6 +1,6 @@
 PCEHero 0008: bind MiSTer's cd.vhd (not the MiST one) in the hybrid core.
 The hybrid core pce_top_extram.vhd instantiates the MiST cd block (generic CDDA_O_WIDTH, external ADPCM RAM ports, one CD_WR strobe,
-CD_FIFO_HALFFULL). The CD drive of this port is MiSTer's (HPS-style link, see docs/CD-DESIGN-NOTES.md), whose cd.vhd has three write
+CD_FIFO_HALFFULL). The CD drive of this port is MiSTer's (HPS-style link, see docs/dev/CD-DESIGN.md), whose cd.vhd has three write
 strobes (data, CD-DA audio, subcode), an internal ADPCM RAM and no half-full flag. The entity keeps its ports (CD_AUDIO_WR and CD_SUBCD_WR
 are added with default '0', so the HuCard tops are unchanged); only the instantiation changes. Needs rtl/cd_stub.vhd (the MiSTer-port stub)
 instead of cd_stub_mist.vhd when WITH_CD = 0.

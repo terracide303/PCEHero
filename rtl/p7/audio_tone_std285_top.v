@@ -3,7 +3,7 @@
 // (original header follows) HDMI sound test at the STANDARD timing: CEA 720x480p60, 27 MHz pixel clock, 858 x 525, the unmodified hdl-util hdmi.sv (true HDMI, VIC 2),
 // colour bars + tone (left 1000 Hz, right 750 Hz, square, 8000/32768 of full scale). No PC Engine core. New for PCEHero.
 // Counterpart of audio_tone_top.v (our raster, 28.571 MHz, 910 x 525), which the owner's monitor did NOT play on 2026-12-04 although it plays HDMI sound normally.
-// In simulation the two transmitters make bit-identical streams at 858 x 525 (see docs/dev/BOARD-DAY.md section 16), so this build tells whether the timing is the difference.
+// In simulation the two transmitters make bit-identical streams at 858 x 525 (see docs/dev/HARDWARE-NOTES.md), so this build tells whether the timing is the difference.
 module audio_tone_std285_top (
     input  wire        clk50,
     output wire [4:0]  led,

@@ -21,10 +21,9 @@ MiSTer-devel/TurboGrafx16_MiSTer          No LICENSE file in the repository, Git
   Arcade Card, CEGen, huc6202                                                                      "GPL-2.0 on GitHub": I could not find that.
 mist-devel/TurboGrafx16_FPGA (MiST):      No LICENSE file at the top level of the repository;    OPEN. Headerless VHDL (huc6260, huc6270).
   VDC huc6270, VCE huc6260, top level       its README names no licence.
-RndMnkIII/Analogizer_openfpga-pcengine,   GPL-2.0 (GitHub). docs/dev/SOURCES.md discusses them    Not used. Nothing was taken from them.
-  Mazamars312/openfpga-pcengine-cd          as a possible GPL-2.0 route.
+RndMnkIII/Analogizer_openfpga-pcengine,   GPL-2.0 (GitHub). Looked at as a possible GPL-2.0 route. Not used. Nothing was taken from them.
+  Mazamars312/openfpga-pcengine-cd
 
-See docs/dev/SOURCES.md (2026-12-02) and docs/dev/PUBLISH-AUDIT.md for the details and the questions this raises.
 The patches in patches/ (0001 to 0011) are my own changes to those files; they only make sense next to the original.
 patches/sdpram.vhd is written new for this project.
 
@@ -88,6 +87,6 @@ Open points
 1. NanoMig and MiSTeryNano have no LICENSE file. The files from them reach this repository by way of snescore, which is
    GPL-3.0, so I publish them under GPL-3.0 like snescore does. The upstream authors have not confirmed it.
 2. The licence of the original PC Engine code (FPGAPCE, MiSTer and MiST TurboGrafx-16 cores) is not settled, see the
-   first table and docs/dev/SOURCES.md. The core VHDL is not in this repository, but the patches, the bitstream in
+   first table. The core VHDL is not in this repository, but the patches, the bitstream in
    PCEHero-Release and PCEHeroTN-Beta's source zip are derived from it.
-3. "GPL-3.0" or "GPL-3.0-or-later" for my own files has not been decided (docs/dev/DECISIONS.md, 2026-11-24).
+3. "GPL-3.0" or "GPL-3.0-or-later" for my own files has not been decided.

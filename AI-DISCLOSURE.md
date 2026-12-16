@@ -33,4 +33,4 @@ Before the clean-up for publication this repository had 171 commits. 167 of them
 
 ## If you do not want AI-assisted work
 
-That is fair. You do not have to use it. The licences are in [NOTICE](NOTICE) and the `licenses` folder, so you can read exactly what it is. The notes in `docs/dev/` are working notes written during the project, many of them by Claude in the voice of a session log, and I kept them as they were.
+That is fair. You do not have to use it. The licences are in [NOTICE](NOTICE) and the `licenses` folder, so you can read exactly what it is. The documents in `docs/dev/` were written with Claude as well. Earlier working notes were taken out of the current tree, but they are still in the history of this repository.
